@@ -182,7 +182,9 @@ void main() {
       expect(event.controller!.text, 'FLS2N Tari Kreasi');
     });
 
-    testWidgets('hall of fame shows results and certificates', (tester) async {
+    testWidgets('prestasi siswa shows results and certificates', (
+      tester,
+    ) async {
       final store = await openAsRyan(tester);
       store.recordResult(
         projectId: 'sample-water-iot',
@@ -193,8 +195,9 @@ void main() {
       await tester.tap(find.byKey(const Key('competition_tab_fame')));
       await tester.pumpAndSettle();
 
-      expect(find.text('Hall of Fame'), findsWidgets);
-      expect(find.text('JUARA 1'), findsOneWidget);
+      expect(find.text('Prestasi Siswa'), findsWidgets);
+      expect(find.text('Juara 1'), findsOneWidget);
+      expect(find.text('Hall of Fame'), findsNothing);
       expect(find.text('Aplikasi Pemantau Kualitas Air IoT'), findsOneWidget);
       // Ryan anggota tim, jadi dapat mengunduh sertifikat.
       expect(

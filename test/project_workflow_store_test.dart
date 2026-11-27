@@ -49,12 +49,8 @@ void main() {
 
     expect(contributions[0].completedTaskCount, 3);
     expect(contributions[0].assignedTaskCount, 4);
-    expect(contributions[0].badges.map((badge) => badge.title), [
-      'Langkah Pertama',
-      'Konsisten',
-    ]);
+    expect(contributions[0].progress, 0.75);
     expect(contributions[1].completedTaskCount, 0);
-    expect(contributions[1].badges, isEmpty);
     expect(contributions[2].assignedTaskCount, 0);
     expect(contributions[2].progress, 0);
   });

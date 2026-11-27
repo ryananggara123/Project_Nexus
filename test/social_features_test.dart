@@ -8,7 +8,7 @@ import 'package:project_nexus/features/dashboard/models/dashboard_models.dart';
 import 'package:project_nexus/features/dashboard/models/project_workflow_store.dart';
 import 'package:project_nexus/features/dashboard/screens/dashboard_screen.dart';
 import 'package:project_nexus/features/discussion/models/team_chat_store.dart';
-import 'package:project_nexus/features/missions/missions.dart';
+import 'package:project_nexus/features/getting_started/getting_started.dart';
 import 'package:project_nexus/features/notifications/models/app_notification.dart';
 import 'package:project_nexus/features/notifications/models/notification_store.dart';
 import 'package:project_nexus/features/talent/models/talent_profile.dart';
@@ -27,7 +27,7 @@ const _tari = ProjectListing(
 );
 
 void main() {
-  group('Direktori Bakat', () {
+  group('Direktori Siswa', () {
     test('lists other students, best skill match first', () {
       final store = TalentStore();
       final directory = store.directoryFor(
@@ -104,46 +104,38 @@ void main() {
     });
   });
 
-  group('Misi Pemula', () {
-    test('XP and level grow with each finished mission', () {
-      final fresh = missionsFor(const MissionFacts());
-      expect(fresh.xp, 0);
-      expect(fresh.level.title, 'Pendatang Baru');
-      expect(fresh.nextMission?.id, 'profile');
-      expect(fresh.maxXp, 320);
+  group('Langkah memulai', () {
+    test('counts finished steps without points or levels', () {
+      final fresh = startStepsFor(const StartFacts());
+      expect(fresh.completed, 0);
+      expect(fresh.steps, hasLength(6));
+      expect(fresh.next?.id, 'profile');
+      expect(fresh.isComplete, isFalse);
 
-      final active = missionsFor(
-        const MissionFacts(
+      final active = startStepsFor(
+        const StartFacts(
           profileComplete: true,
           hasPhoto: true,
-          applied: true,
-          submitted: true,
-          joinedTeam: true,
+          appliedOrSubmitted: true,
         ),
       );
-      expect(active.xp, 110);
-      expect(active.level.title, 'Penjelajah');
-      expect(active.nextLevel?.title, 'Kolaborator');
-      expect(active.levelProgress, closeTo(60 / 70, 0.001));
-      expect(active.nextMission?.id, 'invite');
+      expect(active.completed, 3);
+      expect(active.fraction, 0.5);
+      expect(active.next?.id, 'team');
+      expect(active.next?.target, StartTarget.feed);
 
-      final all = missionsFor(
-        const MissionFacts(
+      final done = startStepsFor(
+        const StartFacts(
           profileComplete: true,
           hasPhoto: true,
-          applied: true,
-          submitted: true,
+          appliedOrSubmitted: true,
           joinedTeam: true,
-          invitedSomeone: true,
           finishedTask: true,
           addedWork: true,
-          recordedResult: true,
-          won: true,
         ),
       );
-      expect(all.level.title, 'Legenda Sekolah');
-      expect(all.nextLevel, isNull);
-      expect(all.levelProgress, 1);
+      expect(done.isComplete, isTrue);
+      expect(done.next, isNull);
     });
   });
 
@@ -190,7 +182,10 @@ void main() {
       tester,
     ) async {
       final (_, notifications, talents) = await openAsRyan(tester);
-      expect(find.byKey(const Key('mission_card')), findsOneWidget);
+      expect(find.byKey(const Key('getting_started_card')), findsOneWidget);
+      // Tidak ada lagi poin, level, atau lencana.
+      expect(find.textContaining('XP'), findsNothing);
+      expect(find.textContaining('Level'), findsNothing);
       // Profil Ryan ikut tampil di direktori untuk siswa lain.
       expect(talents.byName('Ryan Anggara Deki'), isNotNull);
 
@@ -199,7 +194,7 @@ void main() {
       );
       await tester.tap(find.byKey(const Key('open_talent_directory')));
       await tester.pumpAndSettle();
-      expect(find.text('Direktori Bakat'), findsOneWidget);
+      expect(find.text('Direktori Siswa'), findsOneWidget);
 
       // Proyek tari terpilih otomatis, penari paling cocok di atas.
       final invite = find.byKey(const Key('invite_nadia-putri'));
@@ -242,26 +237,19 @@ void main() {
       expect(find.text('Ryan: Halo tim!'), findsOneWidget);
     });
 
-    testWidgets('mission sheet sends the student to the right place', (
-      tester,
-    ) async {
+    testWidgets('getting started points to the next step', (tester) async {
       await openAsRyan(tester);
-      await tester.tap(find.byKey(const Key('mission_card')));
+      // Profil Ryan sudah lengkap, tetapi foto profil belum dipasang.
+      expect(find.textContaining('dari 6 selesai'), findsOneWidget);
+      expect(find.text('Pasang foto profil'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('getting_started_all')));
       await tester.pumpAndSettle();
-      expect(find.text('Misi Pemula'), findsOneWidget);
-      // Ryan sudah mengajukan proyek dan memimpin tim.
-      expect(find.byKey(const Key('mission_start_submit')), findsNothing);
-      await tester.scrollUntilVisible(
-        find.byKey(const Key('mission_start_invite')),
-        120,
-        scrollable: find.descendant(
-          of: find.byType(DraggableScrollableSheet),
-          matching: find.byType(Scrollable),
-        ),
-      );
-      await tester.tap(find.byKey(const Key('mission_start_invite')));
+      expect(find.text('Selesai'), findsWidgets);
+      await tester.tap(find.byKey(const Key('start_open_photo')));
       await tester.pumpAndSettle();
-      expect(find.text('Direktori Bakat'), findsOneWidget);
+      // Tombol membuka Profil, tempat foto diunggah.
+      expect(find.text('Riwayat Prestasi'), findsOneWidget);
     });
   });
 }

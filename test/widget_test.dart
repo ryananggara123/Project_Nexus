@@ -226,7 +226,8 @@ void main() {
     );
     expect(find.text('Aplikasi Pemantau Kualitas Air IoT'), findsOneWidget);
 
-    await tester.ensureVisible(find.widgetWithText(FilterChip, 'Riset'));
+    await _scrollToTop(tester);
+    await _reveal(tester, find.widgetWithText(FilterChip, 'Riset'));
     await tester.tap(find.widgetWithText(FilterChip, 'Riset'));
     await tester.pumpAndSettle();
 
@@ -382,10 +383,8 @@ void main() {
       find.descendant(of: contribution, matching: find.text('1/2 selesai')),
       findsOneWidget,
     );
-    expect(
-      find.descendant(of: contribution, matching: find.text('Langkah Pertama')),
-      findsOneWidget,
-    );
+    // Progres anggota ditampilkan sebagai angka, tanpa lencana.
+    expect(find.text('Langkah Pertama'), findsNothing);
 
     await tester.ensureVisible(find.text('Tambah tugas').last);
     await tester.tap(find.text('Tambah tugas').last);
