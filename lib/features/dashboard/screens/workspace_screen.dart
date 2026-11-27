@@ -106,9 +106,9 @@ class WorkspaceScreen extends StatelessWidget {
         _buildTeamMembers(),
         const SizedBox(height: 28),
         const SectionTitle(
-          'Apresiasi kontribusi',
+          'Progres anggota',
           trailing: 'Dari tugas selesai',
-          subtitle: 'Setiap anggota berkembang dengan langkahnya sendiri. Lencana diberikan dari tugas yang sudah ditandai selesai.',
+          subtitle: 'Jumlah tugas yang sudah diselesaikan setiap anggota.',
         ),
         const SizedBox(height: 12),
         _buildContributionRecognition(),
@@ -237,55 +237,17 @@ class WorkspaceScreen extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SizedBox(height: 10),
-                if (contribution.badges.isEmpty)
+                if (contribution.assignedTaskCount == 0) ...[
+                  const SizedBox(height: 10),
                   const Text(
-                    'Mulai dari satu tugas kecil. Progresmu akan tercatat di sini.',
+                    'Belum ada tugas untuk anggota ini.',
                     style: TextStyle(
                       color: ProjectNexusColors.muted,
                       fontSize: 12,
                       height: 1.4,
                     ),
-                  )
-                else
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: contribution.badges.map((badge) {
-                      return Tooltip(
-                        message: badge.description,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFFFF3D5),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.emoji_events_rounded,
-                                size: 14,
-                                color: Color(0xFF8C641C),
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                badge.title,
-                                style: const TextStyle(
-                                  color: Color(0xFF755315),
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    }).toList(),
                   ),
+                ],
               ],
             ),
           ),
@@ -429,9 +391,7 @@ class _ProgressRing extends StatelessWidget {
               strokeWidth: 8,
               strokeCap: StrokeCap.round,
               backgroundColor: Colors.white.withValues(alpha: 0.14),
-              valueColor: const AlwaysStoppedAnimation(
-                ProjectNexusColors.goldLight,
-              ),
+              valueColor: const AlwaysStoppedAnimation(Colors.white),
             ),
             Center(
               child: Text(

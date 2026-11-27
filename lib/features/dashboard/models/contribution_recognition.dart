@@ -1,24 +1,15 @@
 import 'workspace_task.dart';
 
-class ContributionBadge {
-  const ContributionBadge({required this.title, required this.description});
-
-  final String title;
-  final String description;
-}
-
 class MemberContribution {
   const MemberContribution({
     required this.memberName,
     required this.assignedTaskCount,
     required this.completedTaskCount,
-    required this.badges,
   });
 
   final String memberName;
   final int assignedTaskCount;
   final int completedTaskCount;
-  final List<ContributionBadge> badges;
 
   double get progress =>
       assignedTaskCount == 0 ? 0 : completedTaskCount / assignedTaskCount;
@@ -42,23 +33,6 @@ class ContributionRecognition {
         memberName: memberName,
         assignedTaskCount: memberTasks.length,
         completedTaskCount: completedCount,
-        badges: [
-          if (completedCount >= 1)
-            const ContributionBadge(
-              title: 'Langkah Pertama',
-              description: 'Menyelesaikan tugas pertamamu.',
-            ),
-          if (completedCount >= 3)
-            const ContributionBadge(
-              title: 'Konsisten',
-              description: 'Tiga kontribusi selesai.',
-            ),
-          if (completedCount >= 5)
-            const ContributionBadge(
-              title: 'Penggerak Tim',
-              description: 'Lima kontribusi selesai.',
-            ),
-        ],
       );
     }).toList();
   }
