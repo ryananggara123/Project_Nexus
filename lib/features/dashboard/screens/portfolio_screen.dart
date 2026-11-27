@@ -475,8 +475,7 @@ class _CoverPlaceholder extends StatelessWidget {
   }
 }
 
-/// Label emas untuk kontribusi dari Workspace. Teks "Kontribusi tim" tetap
-/// sama seperti sebelumnya.
+/// Label untuk karya yang berasal dari tugas Workspace.
 class _GoldTag extends StatelessWidget {
   const _GoldTag();
 
@@ -485,9 +484,7 @@ class _GoldTag extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [ProjectNexusColors.goldLight, ProjectNexusColors.gold],
-        ),
+        color: Colors.white,
         borderRadius: BorderRadius.circular(AppRadius.pill),
       ),
       child: const Text(
@@ -495,7 +492,7 @@ class _GoldTag extends StatelessWidget {
         style: TextStyle(
           color: ProjectNexusColors.tealDeep,
           fontSize: 10.5,
-          fontWeight: FontWeight.w800,
+          fontWeight: FontWeight.w700,
         ),
       ),
     );

@@ -88,7 +88,7 @@ class ProjectCard extends StatelessWidget {
   /// Nama anggota tim (termasuk ketua) untuk tumpukan avatar.
   final List<String> members;
 
-  /// Kartu sorotan "Paling cocok untukmu" dengan latar gelap.
+  /// Kartu sorotan "Rekomendasi untukmu" dengan latar gelap.
   final bool featured;
 
   @override
@@ -124,9 +124,7 @@ class ProjectCard extends StatelessWidget {
                       child: Icon(
                         category.icon,
                         size: 21,
-                        color: featured
-                            ? ProjectNexusColors.goldLight
-                            : category.color,
+                        color: featured ? _featuredAccent : category.color,
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -181,11 +179,11 @@ class ProjectCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Icon(
-                        Icons.auto_awesome_rounded,
+                        Icons.info_outline_rounded,
                         size: 14,
                         color: featured
-                            ? ProjectNexusColors.goldLight
-                            : ProjectNexusColors.gold,
+                            ? _featuredAccent
+                            : ProjectNexusColors.teal,
                       ),
                       const SizedBox(width: 6),
                       Expanded(
@@ -193,7 +191,7 @@ class ProjectCard extends StatelessWidget {
                           recommendationReason!,
                           style: TextStyle(
                             color: featured
-                                ? ProjectNexusColors.goldLight
+                                ? _featuredAccent
                                 : ProjectNexusColors.teal,
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
@@ -233,7 +231,7 @@ class ProjectCard extends StatelessWidget {
                 onPressed: onDetails,
                 style: TextButton.styleFrom(
                   foregroundColor: featured
-                      ? ProjectNexusColors.goldLight
+                      ? _featuredAccent
                       : ProjectNexusColors.teal,
                 ),
                 child: const Row(
@@ -260,14 +258,11 @@ class ProjectCard extends StatelessWidget {
     }
     return Card(
       margin: const EdgeInsets.only(bottom: 18),
-      elevation: 10,
-      shadowColor: ProjectNexusColors.tealDeep.withValues(alpha: 0.4),
+      elevation: 4,
+      shadowColor: ProjectNexusColors.tealDeep.withValues(alpha: 0.3),
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppRadius.card),
-        side: BorderSide(
-          color: ProjectNexusColors.gold.withValues(alpha: 0.45),
-        ),
       ),
       child: Ink(
         decoration: const BoxDecoration(
@@ -283,6 +278,9 @@ class ProjectCard extends StatelessWidget {
   }
 }
 
+/// Warna aksen pada kartu sorotan berlatar gelap.
+const _featuredAccent = Color(0xFFC9E9E2);
+
 class _FeaturedBadge extends StatelessWidget {
   const _FeaturedBadge();
 
@@ -291,30 +289,16 @@ class _FeaturedBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [ProjectNexusColors.goldLight, ProjectNexusColors.gold],
-        ),
+        color: Colors.white.withValues(alpha: 0.14),
         borderRadius: BorderRadius.circular(AppRadius.pill),
       ),
-      child: const Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            Icons.star_rounded,
-            size: 14,
-            color: ProjectNexusColors.tealDeep,
-          ),
-          SizedBox(width: 4),
-          Text(
-            'PALING COCOK UNTUKMU',
-            style: TextStyle(
-              color: ProjectNexusColors.tealDeep,
-              fontSize: 10,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 0.8,
-            ),
-          ),
-        ],
+      child: const Text(
+        'Rekomendasi untukmu',
+        style: TextStyle(
+          color: Colors.white,
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     );
   }
@@ -361,11 +345,11 @@ class AvatarStack extends StatelessWidget {
                 ),
                 child: CircleAvatar(
                   radius: radius,
-                  backgroundColor: ProjectNexusColors.goldSoft,
+                  backgroundColor: ProjectNexusColors.field,
                   child: Text(
                     '+$extra',
                     style: TextStyle(
-                      color: ProjectNexusColors.gold,
+                      color: ProjectNexusColors.muted,
                       fontSize: radius * 0.75,
                       fontWeight: FontWeight.w800,
                     ),

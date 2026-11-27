@@ -45,7 +45,7 @@ const sampleTalents = [
   ),
 ];
 
-/// Direktori Bakat: profil publik siswa beserta catatan ajakan yang sudah
+/// Direktori Siswa: profil publik siswa beserta catatan ajakan yang sudah
 /// dikirim dari perangkat ini.
 class TalentStore extends ChangeNotifier with CloudSync {
   TalentStore({this.database}) {

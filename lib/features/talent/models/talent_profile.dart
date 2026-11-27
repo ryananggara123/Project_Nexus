@@ -1,4 +1,4 @@
-/// Profil publik seorang siswa di Direktori Bakat. Siswa lain dapat melihat
+/// Profil publik seorang siswa di Direktori Siswa. Siswa lain dapat melihat
 /// keahlian dan minatnya, lalu mengajaknya bergabung ke tim.
 class TalentProfile {
   const TalentProfile({

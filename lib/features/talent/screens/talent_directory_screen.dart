@@ -7,7 +7,7 @@ import '../../dashboard/widgets/project_card.dart';
 import '../models/talent_profile.dart';
 import '../models/talent_store.dart';
 
-/// Direktori Bakat: siswa mencari rekan dengan keahlian yang dibutuhkan,
+/// Direktori Siswa: siswa mencari rekan dengan keahlian yang dibutuhkan,
 /// lalu mengajaknya bergabung ke proyek yang sedang membuka rekrutmen.
 class TalentDirectoryScreen extends StatefulWidget {
   const TalentDirectoryScreen({
@@ -52,7 +52,7 @@ class _TalentDirectoryScreenState extends State<TalentDirectoryScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Direktori Bakat')),
+      appBar: AppBar(title: const Text('Direktori Siswa')),
       body: ListenableBuilder(
         listenable: widget.store,
         builder: (context, _) {
@@ -258,18 +258,14 @@ class _Intro extends StatelessWidget {
       ),
       child: Row(
         children: [
-          const Icon(
-            Icons.diversity_3_rounded,
-            color: ProjectNexusColors.goldLight,
-            size: 36,
-          ),
+          const Icon(Icons.diversity_3_rounded, color: Colors.white, size: 36),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '$count siswa siap berkolaborasi',
+                  '$count siswa terdaftar',
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 17,
@@ -278,8 +274,8 @@ class _Intro extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 const Text(
-                  'Tim hebat butuh keahlian yang beragam: penari, atlet, '
-                  'penulis, peneliti, sampai desainer.',
+                  'Cari rekan tim berdasarkan keahlian dan minat, lalu kirim '
+                  'ajakan untuk bergabung ke proyekmu.',
                   style: TextStyle(color: Color(0xFFD7E9E5), fontSize: 13),
                 ),
               ],
@@ -356,7 +352,7 @@ class _TalentCard extends StatelessWidget {
         border: Border.all(
           color: matches.isEmpty
               ? ProjectNexusColors.border
-              : ProjectNexusColors.goldLight,
+              : ProjectNexusColors.teal.withValues(alpha: 0.5),
         ),
         boxShadow: AppShadows.card,
       ),
@@ -420,10 +416,7 @@ class _TalentCard extends StatelessWidget {
             children: [
               for (final skill in talent.skills)
                 matchSet.contains(skill)
-                    ? StatusPill(
-                        label: '★ $skill',
-                        color: ProjectNexusColors.gold,
-                      )
+                    ? StatusPill(label: skill, color: ProjectNexusColors.teal)
                     : SkillTag(skill),
             ],
           ),
@@ -434,11 +427,11 @@ class _TalentCard extends StatelessWidget {
                 if (matches.isNotEmpty)
                   Expanded(
                     child: Text(
-                      'Cocok: ${matches.length} keahlian dibutuhkan',
+                      '${matches.length} keahlian sesuai kebutuhan proyek',
                       style: const TextStyle(
-                        color: ProjectNexusColors.gold,
+                        color: ProjectNexusColors.teal,
                         fontSize: 12,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   )
