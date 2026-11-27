@@ -9,7 +9,7 @@ import '../certificate.dart';
 import '../models/competition.dart';
 import '../models/competition_store.dart';
 
-/// Menu Lomba: Papan Info Lomba yang dipasang guru dan Hall of Fame berisi
+/// Menu Lomba: Papan Info Lomba yang dipasang guru dan Prestasi Siswa berisi
 /// hasil lomba tim siswa.
 class CompetitionsScreen extends StatefulWidget {
   const CompetitionsScreen({
@@ -65,16 +65,16 @@ class _CompetitionsScreenState extends State<CompetitionsScreen> {
           header: widget.header,
           children: [
             HeroBanner(
-              eyebrow: 'ARENA LOMBA SISWA',
-              title: _showFame ? 'Hall of Fame' : 'Info Lomba',
+              eyebrow: 'LOMBA DAN PRESTASI',
+              title: _showFame ? 'Prestasi Siswa' : 'Info Lomba',
               subtitle: _showFame
-                  ? '${results.length} capaian tim tercatat.'
+                  ? '${results.length} hasil lomba tercatat.'
                   : '${open.length} lomba masih membuka pendaftaran.',
               description: _showFame
-                  ? 'Rayakan setiap langkah, dari peserta sampai juara.'
+                  ? 'Catatan hasil lomba tim siswa beserta sertifikatnya.'
                   : 'Temukan lomba, bentuk tim, dan mulai berkarya.',
               icon: _showFame
-                  ? Icons.emoji_events_rounded
+                  ? Icons.workspace_premium_rounded
                   : Icons.campaign_rounded,
             ),
             const SizedBox(height: 16),
@@ -157,7 +157,7 @@ class _CompetitionsScreenState extends State<CompetitionsScreen> {
     return [
       if (results.isEmpty)
         const _EmptyState(
-          icon: Icons.emoji_events_outlined,
+          icon: Icons.workspace_premium_outlined,
           text:
               'Belum ada hasil lomba yang dicatat. Ketua tim dapat mencatatnya '
               'dari Beranda › Pengajuan saya.',
@@ -340,8 +340,8 @@ class _Segmented extends StatelessWidget {
           ),
           const SizedBox(width: 4),
           option(
-            'Hall of Fame',
-            Icons.emoji_events_outlined,
+            'Prestasi Siswa',
+            Icons.workspace_premium_outlined,
             true,
             'competition_tab_fame',
           ),
@@ -467,7 +467,7 @@ class _CompetitionCard extends StatelessWidget {
                             const Icon(
                               Icons.workspace_premium_rounded,
                               size: 16,
-                              color: ProjectNexusColors.gold,
+                              color: ProjectNexusColors.teal,
                             ),
                             const SizedBox(width: 6),
                             Expanded(
@@ -645,7 +645,7 @@ class _CompetitionDetailPage extends StatelessWidget {
                         Text(
                           daysLeft < 0 ? '—' : '$daysLeft',
                           style: const TextStyle(
-                            color: ProjectNexusColors.goldLight,
+                            color: Colors.white,
                             fontSize: 40,
                             fontWeight: FontWeight.w800,
                             height: 1,
@@ -785,15 +785,7 @@ class _Section extends StatelessWidget {
   }
 }
 
-/// Warna medali sesuai hasil lomba.
-Color medalColor(CompetitionResult result) => switch (result) {
-  CompetitionResult.champion1 => ProjectNexusColors.gold,
-  CompetitionResult.champion2 => const Color(0xFF9AA5AD),
-  CompetitionResult.champion3 => const Color(0xFFB0704A),
-  CompetitionResult.honorable => ProjectNexusColors.teal,
-  _ => const Color(0xFF6B7C93),
-};
-
+/// Satu hasil lomba tim, disajikan seperti catatan prestasi resmi.
 class _FameCard extends StatelessWidget {
   const _FameCard({
     required this.project,
@@ -812,40 +804,28 @@ class _FameCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final result = project.result!;
-    final color = medalColor(result);
+    final year = (project.resultAt ?? DateTime.now()).year;
     return Card(
       key: Key('fame_${project.id}'),
       margin: const EdgeInsets.only(bottom: 14),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        side: BorderSide(
-          color: result.isWinner
-              ? color.withValues(alpha: 0.55)
-              : const Color(0xFFEDF1F0),
-        ),
-      ),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Container(
-                  width: 52,
-                  height: 52,
+                  width: 44,
+                  height: 44,
                   decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: LinearGradient(
-                      colors: [Color.lerp(color, Colors.white, 0.35)!, color],
-                    ),
+                    color: ProjectNexusColors.mint,
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Icon(
-                    result.isWinner
-                        ? Icons.emoji_events_rounded
-                        : Icons.military_tech_rounded,
-                    color: Colors.white,
-                    size: 28,
+                  child: const Icon(
+                    Icons.workspace_premium_outlined,
+                    color: ProjectNexusColors.tealDark,
                   ),
                 ),
                 const SizedBox(width: 14),
@@ -854,25 +834,16 @@ class _FameCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        result.label.toUpperCase(),
-                        style: TextStyle(
-                          color: color,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.8,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
                         project.title,
                         style: const TextStyle(
                           color: ProjectNexusColors.ink,
                           fontSize: 16,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
+                      const SizedBox(height: 2),
                       Text(
-                        eventName,
+                        '$eventName · $year',
                         style: const TextStyle(
                           color: ProjectNexusColors.muted,
                           fontSize: 12.5,
@@ -880,6 +851,13 @@ class _FameCard extends StatelessWidget {
                       ),
                     ],
                   ),
+                ),
+                const SizedBox(width: 8),
+                StatusPill(
+                  label: result.label,
+                  color: result.isWinner
+                      ? ProjectNexusColors.tealDark
+                      : ProjectNexusColors.muted,
                 ),
               ],
             ),
@@ -917,7 +895,7 @@ class _FameCard extends StatelessWidget {
               OutlinedButton.icon(
                 key: Key('certificate_${project.id}'),
                 onPressed: onDownload,
-                icon: const Icon(Icons.workspace_premium_outlined),
+                icon: const Icon(Icons.download_rounded),
                 label: const Text('Unduh sertifikat'),
               ),
             ],

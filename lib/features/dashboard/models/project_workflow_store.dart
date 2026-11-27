@@ -345,9 +345,12 @@ class ProjectWorkflowStore extends ChangeNotifier with CloudSync {
       resultAt: DateTime.now(),
     );
     _commit(project: updated);
-    final message = result.isWinner || result == CompetitionResult.honorable
-        ? 'Selamat! Tim “${updated.title}” meraih ${result.label}.'
-        : 'Tim “${updated.title}” tercatat sebagai ${result.label}. Terima kasih sudah berjuang!';
+    final achievement = result.isWinner || result == CompetitionResult.honorable
+        ? 'meraih ${result.label}'
+        : 'tercatat sebagai ${result.label}';
+    final message =
+        'Tim “${updated.title}” $achievement pada ${updated.event}. '
+        'Sertifikat dapat diunduh di menu Lomba › Prestasi Siswa.';
     for (final recipient in {
       ...acceptedMembers(projectId),
       updated.teacherName,
