@@ -26,15 +26,15 @@ Siswa yang ingin ikut lomba atau membuat proyek sering kesulitan menemukan rekan
 | Rekomendasi & ramah pemula | Feed diurutkan berdasarkan kecocokan keahlian, minat, dan waktu luang. Proyek pemula diberi label, langkah pertama, dan perkiraan jam per minggu. |
 | Lamaran & seleksi anggota | Siswa melamar sekali per proyek. Ketua menerima atau menolak pelamar dan dapat menutup rekrutmen. Jumlah anggota tidak dibatasi. |
 | Workspace tim | Papan tugas To-Do, In Progress, dan Done yang hanya dapat dibuka anggota tim dan guru pendamping. Tugas dapat ditambah, dipindah, diedit, dan dihapus. |
-| Portofolio & lencana | Tugas yang selesai tercatat otomatis sebagai kontribusi dan diberi lencana apresiasi. |
+| Portofolio & progres anggota | Tugas yang selesai tercatat otomatis sebagai kontribusi di portofolio, dan Workspace menampilkan jumlah tugas selesai setiap anggota. |
 | Foto karya | Karya portofolio dapat diberi foto dari kamera atau galeri (pemilih berkas di browser). Foto diperkecil, dibatasi 700 KB, lalu disimpan di database lokal dan di Firestore sehingga tampil di semua perangkat. Karya milik sendiri dapat diedit (termasuk mengganti atau menghapus foto) dan dihapus. |
-| Katalog prestasi & profil | Etalase prestasi sekolah serta profil yang dapat diedit (bio, keahlian, minat, waktu luang), dengan statistik dan lencana. |
+| Katalog prestasi & profil | Etalase prestasi sekolah serta profil yang dapat diedit (bio, keahlian, minat, waktu luang), dengan ringkasan kegiatan dan Riwayat Prestasi (hasil lomba beserta tombol unduh sertifikat). |
 | Foto profil | Foto dari kamera atau galeri, tersimpan di Firestore dan tampil di semua avatar (anggota tim, pelamar, kartu proyek). |
 | Keahlian umum | Keahlian dipilih dari tujuh kelompok (Umum, Seni & Budaya, Olahraga, Sains, Bahasa & Debat, Teknologi, Wirausaha) atau diketik sendiri, sehingga aplikasi dapat dipakai untuk lomba apa pun, bukan hanya lomba IT. |
 | Papan Info Lomba | Menu **Lomba**: guru memasang info lomba (bidang, tingkat, tenggat, hadiah, tautan) dengan hitung mundur berwarna. Siswa dapat langsung membuat tim dari halaman detail lomba. |
-| Hasil lomba, Hall of Fame, sertifikat | Ketua mencatat hasil lomba (Juara 1–3, Harapan, Finalis, Peserta); seluruh anggota dan guru mendapat notifikasi. Hasil tampil di Hall of Fame, dan setiap anggota dapat mengunduh sertifikat PDF. |
-| Direktori Bakat | Siswa mencari rekan berdasarkan nama, keahlian, atau minat. Siswa dengan keahlian yang dibutuhkan proyek ditaruh paling atas, dan ketua dapat mengirim ajakan bergabung sebagai notifikasi. Siswa dapat menutup diri dari ajakan di Profil. |
-| Misi Pemula & level | Sepuluh misi (melengkapi profil, melamar, bergabung tim, menyelesaikan tugas, ikut lomba, dan seterusnya) memberi XP dan menaikkan level dari *Pendatang Baru* sampai *Legenda Sekolah*. Setiap misi punya tombol "Mulai" yang membuka halaman terkait. |
+| Hasil lomba, Prestasi Siswa, sertifikat | Ketua mencatat hasil lomba (Juara 1–3, Harapan, Finalis, Peserta); seluruh anggota dan guru mendapat notifikasi. Hasil tampil di menu Lomba › Prestasi Siswa, dan setiap anggota dapat mengunduh sertifikat PDF. |
+| Direktori Siswa | Siswa mencari rekan berdasarkan nama, keahlian, atau minat. Siswa dengan keahlian yang dibutuhkan proyek ditaruh paling atas, dan ketua dapat mengirim ajakan bergabung sebagai notifikasi. Siswa dapat menutup diri dari ajakan di Profil. |
+| Langkah memulai | Daftar periksa enam langkah untuk siswa baru (melengkapi profil, memasang foto, melamar atau mengajukan proyek, bergabung tim, menyelesaikan tugas, menambah karya) dengan tombol menuju halaman terkait. Kartu ini hilang dari Beranda setelah semua langkah selesai. Aplikasi sengaja tidak memakai poin, level, atau lencana agar tetap berkesan formal. |
 | Diskusi tim | Ruang obrolan per proyek di Workspace untuk ketua, anggota, dan guru pendamping, tersinkron realtime. |
 | Sinkronisasi realtime | Proyek, lamaran, tugas Workspace, dan notifikasi disimpan di Cloud Firestore dan langsung muncul di perangkat lain tanpa memuat ulang. Database lokal (Hive) tetap menyimpan salinan sebagai cache offline. |
 | Pusat notifikasi | Lonceng dengan lencana jumlah belum dibaca. Guru diberi tahu saat ada draf atau revisi baru; siswa saat proyeknya disetujui atau ditolak, ada pelamar baru, lamarannya diputuskan, atau mendapat tugas baru. Notifikasi yang tiba saat aplikasi terbuka muncul sebagai pesan singkat; di Android, notifikasi yang tiba saat aplikasi di latar belakang muncul di bilah notifikasi HP. |
@@ -101,10 +101,10 @@ lib/
     │   ├── models/               # model, aturan alur proyek, rekomendasi
     │   ├── screens/
     │   └── widgets/
-    ├── competitions/             # Info Lomba, Hall of Fame, sertifikat PDF
+    ├── competitions/             # Info Lomba, Prestasi Siswa, sertifikat PDF
     ├── discussion/               # diskusi tim per proyek
-    ├── missions/                 # Misi Pemula, XP, dan level
-    ├── talent/                   # Direktori Bakat dan ajakan bergabung
+    ├── getting_started/          # Langkah memulai untuk siswa baru
+    ├── talent/                   # Direktori Siswa dan ajakan bergabung
     └── notifications/            # model, penyimpanan, dan pusat notifikasi
 test/                             # 100 pengujian unit dan widget
 firestore.rules                   # aturan keamanan Cloud Firestore
@@ -156,7 +156,7 @@ flutter test      # 100 pengujian: All tests passed
 - Karya contoh milik siswa fiktif tidak tersinkron ke server karena aturan keamanan hanya mengizinkan pemilik karya mengunggahnya.
 - Papan tugas satu proyek disimpan sebagai satu dokumen. Bila dua anggota mengubahnya pada saat yang sama, perubahan terakhir yang dipakai.
 - Pengguna dikenali lewat nama lengkap di data proyek, sehingga nama siswa sebaiknya unik.
-- Pada mode cloud, Direktori Bakat hanya berisi siswa yang sudah membuka aplikasi versi terbaru; siswa contoh hanya tampil pada mode lokal.
+- Pada mode cloud, Direktori Siswa hanya berisi siswa yang sudah membuka aplikasi versi terbaru; siswa contoh hanya tampil pada mode lokal.
 - Pesan diskusi tim hanya dapat dikirim anggota tim, tetapi dapat dibaca semua pengguna yang masuk (sama seperti papan tugas Workspace). Pesan baru belum memunculkan notifikasi.
 - Ajakan bergabung yang sudah dikirim dicatat di perangkat pengirim, sehingga dari perangkat lain ajakan yang sama dapat terkirim lagi.
 - Prototipe ini belum ditujukan untuk menyimpan data siswa yang sensitif.
@@ -169,6 +169,7 @@ flutter test      # 100 pengujian: All tests passed
 | 2 | Unggah foto karya portofolio dari kamera atau galeri, disimpan di database lokal | Selesai |
 | 3–4 | Firebase Authentication dan sinkronisasi realtime Cloud Firestore dengan aturan keamanan, pusat notifikasi, edit dan hapus karya portofolio dan tugas Workspace, sinkronisasi karya beserta fotonya, dan notifikasi sistem Android | Selesai |
 | 5–6 | Uji di HP Android, foto profil, desain ulang tampilan, keahlian non-IT, Papan Info Lomba, hasil lomba dan Hall of Fame, sertifikat PDF, Direktori Bakat, Misi Pemula dan level, serta diskusi tim | Selesai |
+| 7 | Penyesuaian kesan formal: poin, level, dan lencana dihapus; Misi Pemula menjadi Langkah memulai; lencana profil menjadi Riwayat Prestasi; Hall of Fame menjadi Prestasi Siswa; Direktori Bakat menjadi Direktori Siswa; bahasa notifikasi dan warna emas dibuat lebih formal | Selesai |
 
 ## Rencana menuju UAS
 
