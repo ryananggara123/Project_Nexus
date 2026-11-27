@@ -11,12 +11,13 @@ import '../widgets/skill_picker.dart';
 /// Satu angka ringkasan di profil, misalnya jumlah proyek.
 typedef ProfileStat = ({String label, int value, IconData icon});
 
-/// Lencana pencapaian; [earned] false ditampilkan terkunci.
-typedef ProfileBadge = ({
-  String title,
-  String hint,
-  IconData icon,
-  bool earned,
+/// Satu hasil lomba di Riwayat Prestasi beserta tombol unduh sertifikat.
+typedef ProfileAchievement = ({
+  String result,
+  String project,
+  String event,
+  int year,
+  VoidCallback? onCertificate,
 });
 
 class ProfileScreen extends StatelessWidget {
@@ -25,17 +26,16 @@ class ProfileScreen extends StatelessWidget {
     required this.profile,
     required this.onProfileChanged,
     this.stats = const [],
-    this.badges = const [],
-    this.highlight,
+    this.achievements,
     this.openToInvite,
     this.onOpenToInviteChanged,
     super.key,
   });
 
-  /// Kartu tambahan di bawah statistik, misalnya level dan misi.
-  final Widget? highlight;
+  /// Riwayat hasil lomba siswa; `null` menyembunyikan bagiannya (guru).
+  final List<ProfileAchievement>? achievements;
 
-  /// Status di Direktori Bakat; `null` menyembunyikan pengaturannya.
+  /// Status di Direktori Siswa; `null` menyembunyikan pengaturannya.
   final bool? openToInvite;
   final ValueChanged<bool>? onOpenToInviteChanged;
 
@@ -43,7 +43,6 @@ class ProfileScreen extends StatelessWidget {
   final ProfileData profile;
   final ValueChanged<ProfileData> onProfileChanged;
   final List<ProfileStat> stats;
-  final List<ProfileBadge> badges;
 
   bool get _isStudentProfile => profile.roleLabel.startsWith('Siswa');
 
@@ -65,16 +64,12 @@ class ProfileScreen extends StatelessWidget {
           const SizedBox(height: 16),
           _ProfileStats(stats),
         ],
-        if (highlight case final highlight?) ...[
-          const SizedBox(height: 16),
-          highlight,
-        ],
         const SizedBox(height: 16),
-        if (badges.isNotEmpty)
+        if (achievements case final achievements?)
           _ProfileSection(
-            title: 'Lencana',
+            title: 'Riwayat Prestasi',
             icon: Icons.workspace_premium_outlined,
-            child: _BadgeShowcase(badges),
+            child: _AchievementList(achievements),
           ),
         _ProfileSection(
           title: 'Tentang',
@@ -137,7 +132,7 @@ class ProfileScreen extends StatelessWidget {
           ),
         if (openToInvite case final open?)
           _ProfileSection(
-            title: 'Direktori Bakat',
+            title: 'Direktori Siswa',
             icon: Icons.diversity_3_rounded,
             child: SwitchListTile(
               key: const Key('profile_open_to_invite'),
@@ -592,12 +587,7 @@ class _ProfileAvatar extends StatelessWidget {
               padding: const EdgeInsets.all(4),
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                gradient: const LinearGradient(
-                  colors: [
-                    ProjectNexusColors.goldLight,
-                    ProjectNexusColors.gold,
-                  ],
-                ),
+                color: Colors.white,
                 boxShadow: AppShadows.raised,
               ),
               child: CircleAvatar(
@@ -733,13 +723,13 @@ class _ProfileCover extends StatelessWidget {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
           decoration: BoxDecoration(
-            color: ProjectNexusColors.goldSoft,
+            color: ProjectNexusColors.mint,
             borderRadius: BorderRadius.circular(AppRadius.pill),
           ),
           child: Text(
             profile.roleLabel,
             style: const TextStyle(
-              color: Color(0xFF8A6512),
+              color: ProjectNexusColors.tealDark,
               fontSize: 12,
               fontWeight: FontWeight.w700,
             ),
@@ -827,107 +817,62 @@ class _ProfileStats extends StatelessWidget {
   }
 }
 
-/// Lencana yang sudah diraih berwarna emas; yang belum ditampilkan terkunci
-/// beserta petunjuk cara meraihnya.
-class _BadgeShowcase extends StatelessWidget {
-  const _BadgeShowcase(this.badges);
+/// Daftar hasil lomba yang pernah diikuti, terbaru di atas.
+class _AchievementList extends StatelessWidget {
+  const _AchievementList(this.achievements);
 
-  final List<ProfileBadge> badges;
-
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        const gap = 10.0;
-        final width = (constraints.maxWidth - gap) / 2;
-        return Wrap(
-          spacing: gap,
-          runSpacing: gap,
-          children: [
-            for (final badge in badges)
-              SizedBox(width: width, child: _BadgeTile(badge)),
-          ],
-        );
-      },
-    );
-  }
-}
-
-class _BadgeTile extends StatelessWidget {
-  const _BadgeTile(this.badge);
-
-  final ProfileBadge badge;
+  final List<ProfileAchievement> achievements;
 
   @override
   Widget build(BuildContext context) {
-    final earned = badge.earned;
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: earned ? ProjectNexusColors.goldSoft : ProjectNexusColors.field,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: earned
-              ? ProjectNexusColors.goldLight
-              : ProjectNexusColors.border,
-        ),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: earned
-                  ? const LinearGradient(
-                      colors: [
-                        ProjectNexusColors.goldLight,
-                        ProjectNexusColors.gold,
-                      ],
-                    )
-                  : null,
-              color: earned ? null : const Color(0xFFE4E9E8),
-            ),
-            child: Icon(
-              earned ? badge.icon : Icons.lock_outline_rounded,
-              size: 19,
-              color: earned ? Colors.white : ProjectNexusColors.muted,
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  badge.title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: earned
-                        ? const Color(0xFF6E5210)
-                        : ProjectNexusColors.muted,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
+    if (achievements.isEmpty) {
+      return const Text(
+        'Belum ada hasil lomba yang tercatat. Hasil lomba tim yang dicatat '
+        'ketua akan tampil di sini beserta sertifikatnya.',
+        style: TextStyle(color: ProjectNexusColors.muted, height: 1.5),
+      );
+    }
+    return Column(
+      children: [
+        for (final (i, item) in achievements.indexed) ...[
+          if (i > 0) const Divider(height: 20),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${item.result} · ${item.project}',
+                      style: const TextStyle(
+                        color: ProjectNexusColors.ink,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${item.event} · ${item.year}',
+                      style: const TextStyle(
+                        color: ProjectNexusColors.muted,
+                        fontSize: 12.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (item.onCertificate case final onCertificate?)
+                IconButton(
+                  tooltip: 'Unduh sertifikat',
+                  onPressed: onCertificate,
+                  icon: const Icon(
+                    Icons.download_rounded,
+                    color: ProjectNexusColors.teal,
                   ),
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  badge.hint,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: ProjectNexusColors.muted,
-                    fontSize: 11,
-                    height: 1.3,
-                  ),
-                ),
-              ],
-            ),
+            ],
           ),
         ],
-      ),
+      ],
     );
   }
 }
