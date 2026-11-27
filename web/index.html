@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html lang="id">
 <head>
   <!--
     If you are serving your web app in a path other than the root, change the
@@ -20,6 +20,7 @@
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="description" content="Platform team-matching dan inkubator proyek kolaborasi siswa.">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#087E8B">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
@@ -32,8 +33,40 @@
 
   <title>ProjectNexus</title>
   <link rel="manifest" href="manifest.json">
+
+  <!-- Layar pemuatan ringan yang tampil sampai Flutter menggambar halaman
+       pertama, agar pengguna tidak melihat halaman kosong. -->
+  <style>
+    html, body { margin: 0; height: 100%; background: #F4F6F5; }
+    #loading {
+      position: fixed; inset: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 16px;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      color: #123C40;
+    }
+    #loading h1 { margin: 0; font-size: 22px; font-weight: 700; }
+    #loading p { margin: 0; font-size: 14px; color: #627174; }
+    #loading .spinner {
+      width: 28px; height: 28px; border-radius: 50%;
+      border: 3px solid #E5F3F1; border-top-color: #087E8B;
+      animation: spin 0.9s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
 </head>
 <body>
+  <main id="loading" aria-live="polite">
+    <h1>ProjectNexus</h1>
+    <p>Ruang kolaborasi siswa untuk proyek dan lomba</p>
+    <div class="spinner" role="progressbar" aria-label="Memuat aplikasi"></div>
+  </main>
+  <noscript>ProjectNexus memerlukan JavaScript untuk berjalan.</noscript>
+  <script>
+    window.addEventListener('flutter-first-frame', function () {
+      var loading = document.getElementById('loading');
+      if (loading) loading.remove();
+    });
+  </script>
   <!--
     You can customize the "flutter_bootstrap.js" script.
     This is useful to provide a custom configuration to the Flutter loader
