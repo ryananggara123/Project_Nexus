@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:hive_ce_flutter/hive_flutter.dart';
 
 import 'core/cloud/cloud_store.dart';
@@ -87,6 +88,10 @@ class ProjectNexusApp extends StatelessWidget {
     return MaterialApp(
       title: 'ProjectNexus',
       debugShowCheckedModeBanner: false,
+      // Aplikasi berbahasa Indonesia; di web, atribut lang halaman ikut "id".
+      locale: const Locale('id'),
+      supportedLocales: const [Locale('id')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       theme: AppTheme.light,
       home: AuthGate(database: database, cloud: cloud, accounts: accounts),
     );
