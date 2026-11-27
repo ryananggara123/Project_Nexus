@@ -10,8 +10,9 @@ import '../../competitions/models/competition_store.dart';
 import '../../competitions/screens/competitions_screen.dart';
 import '../../discussion/models/team_chat_store.dart';
 import '../../discussion/screens/team_discussion_screen.dart';
-import '../../missions/mission_card.dart';
-import '../../missions/missions.dart';
+import '../../competitions/certificate.dart';
+import '../../getting_started/getting_started.dart';
+import '../../getting_started/getting_started_card.dart';
 import '../../notifications/data/system_notifier.dart';
 import '../../notifications/models/app_notification.dart';
 import '../../notifications/models/notification_store.dart';
@@ -72,7 +73,7 @@ class DashboardScreen extends StatefulWidget {
   /// Papan Info Lomba. Bila kosong, layar membuat penyimpanan sendiri.
   final CompetitionStore? competitionStore;
 
-  /// Direktori Bakat. Bila kosong, layar membuat penyimpanan sendiri.
+  /// Direktori Siswa. Bila kosong, layar membuat penyimpanan sendiri.
   final TalentStore? talentStore;
 
   /// Ruang diskusi tim. Bila kosong, layar membuat penyimpanan sendiri.
@@ -621,70 +622,46 @@ class _DashboardScreenState extends State<DashboardScreen> {
       );
     }
 
-    final submitted = _projects.where((p) => isMe(p.leader)).length;
     final teams = _projects
         .where((p) => widget.projectStore.isMember(p.id, _profile.name))
         .where((p) => p.statusAcc == 'approved')
         .length;
     final myDone = doneTasks.where((t) => isMe(t.$2.assignee)).length;
     final works = _teamStore.portfolioItems.where((i) => isMe(i.owner)).length;
-    final results = [
-      for (final project in _projects)
-        if (project.result != null &&
-            widget.projectStore.isMember(project.id, _profile.name))
-          project.result!,
-    ];
+    final results =
+        [
+          for (final project in _projects)
+            if (project.result != null &&
+                widget.projectStore.isMember(project.id, _profile.name))
+              project,
+        ]..sort(
+          (a, b) =>
+              (b.resultAt ?? DateTime(0)).compareTo(a.resultAt ?? DateTime(0)),
+        );
     return ProfileScreen(
       header: _appHeader,
       profile: _profile,
       onProfileChanged: _onProfileChanged,
-      highlight: MissionCard(
-        progress: _missionProgress,
-        onStart: _startMission,
-      ),
+      achievements: [
+        for (final project in results)
+          (
+            result: project.result!.label,
+            project: project.title,
+            event: _eventNameOf(project),
+            year: (project.resultAt ?? DateTime.now()).year,
+            onCertificate: () => _downloadCertificate(project),
+          ),
+      ],
       openToInvite: _openToInvite,
       onOpenToInviteChanged: (open) => _publishTalent(openToInvite: open),
       stats: [
         (label: 'Tim proyek', value: teams, icon: Icons.groups_2_outlined),
         (label: 'Tugas selesai', value: myDone, icon: Icons.task_alt_rounded),
         (label: 'Karya', value: works, icon: Icons.collections_outlined),
-      ],
-      badges: [
         (
-          title: 'Inisiator',
-          hint: 'Mengajukan ide proyek pertama',
-          icon: Icons.lightbulb_outline_rounded,
-          earned: submitted > 0,
-        ),
-        (
-          title: 'Kolaborator',
-          hint: 'Bergabung dalam tim proyek',
-          icon: Icons.handshake_outlined,
-          earned: teams > 0,
-        ),
-        (
-          title: 'Langkah Pertama',
-          hint: 'Menyelesaikan tugas pertama',
-          icon: Icons.flag_rounded,
-          earned: myDone > 0,
-        ),
-        (
-          title: 'Kreator',
-          hint: 'Memajang karya di portofolio',
-          icon: Icons.palette_outlined,
-          earned: works > 0,
-        ),
-        (
-          title: 'Petarung Lomba',
-          hint: 'Mengikuti lomba sampai hasil dicatat',
-          icon: Icons.military_tech_rounded,
-          earned: results.isNotEmpty,
-        ),
-        (
-          title: 'Juara',
-          hint: 'Meraih Juara 1, 2, atau 3 bersama tim',
-          icon: Icons.emoji_events_rounded,
-          earned: results.any((result) => result.isWinner),
+          label: 'Lomba diikuti',
+          value: results.length,
+          icon: Icons.workspace_premium_outlined,
         ),
       ],
     );
@@ -710,7 +687,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   bool get _openToInvite =>
       _talents.byName(_profile.name)?.openToInvite ?? true;
 
-  /// Menampilkan profil siswa di Direktori Bakat agar dapat diajak ke tim.
+  /// Menampilkan profil siswa di Direktori Siswa agar dapat diajak ke tim.
   void _publishTalent({bool? openToInvite}) {
     if (_isTeacherView) return;
     _talents.publish(
@@ -767,13 +744,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
           subtitle: 'Temukan tim yang tepat.',
           description: 'Ide hebat tumbuh bersama keahlian yang beragam.',
           leading: Container(
-            padding: const EdgeInsets.all(3),
-            decoration: BoxDecoration(
+            padding: const EdgeInsets.all(2),
+            decoration: const BoxDecoration(
               shape: BoxShape.circle,
-              gradient: const LinearGradient(
-                colors: [ProjectNexusColors.goldLight, ProjectNexusColors.gold],
-              ),
-              boxShadow: AppShadows.card,
+              color: Colors.white,
             ),
             child: PersonAvatar(_profile.name, radius: 28),
           ),
@@ -781,8 +755,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
         const SizedBox(height: 16),
         _buildStudentOverview(),
         const SizedBox(height: 16),
-        MissionCard(progress: _missionProgress, onStart: _startMission),
-        const SizedBox(height: 12),
+        if (!_startProgress.isComplete) ...[
+          GettingStartedCard(progress: _startProgress, onOpen: _openStartStep),
+          const SizedBox(height: 12),
+        ],
         _TalentShortcut(onTap: () => _openTalentDirectory()),
         const SizedBox(height: 20),
         DashboardTabBar(
@@ -828,7 +804,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           label: 'Diterima',
           value: approved,
           icon: Icons.verified_rounded,
-          color: ProjectNexusColors.gold,
+          color: ProjectNexusColors.success,
         ),
       ],
     );
@@ -1257,7 +1233,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  /// Ketua mencatat hasil lomba; hasilnya tampil di Hall of Fame.
+  /// Ketua mencatat hasil lomba; hasilnya tampil di Prestasi Siswa.
   Future<void> _recordResult(ProjectListing project) async {
     final recorded = await showDialog<(CompetitionResult, String)>(
       context: context,
@@ -1275,15 +1251,33 @@ class _DashboardScreenState extends State<DashboardScreen> {
       SnackBar(
         content: Text(
           status == WorkflowActionResult.success
-              ? 'Hasil lomba dicatat. Lihat di menu Lomba › Hall of Fame.'
+              ? 'Hasil lomba dicatat. Lihat di menu Lomba › Prestasi Siswa.'
               : 'Hasil lomba tidak dapat dicatat.',
         ),
       ),
     );
   }
 
-  /// Fakta aktivitas siswa untuk menilai Misi Pemula.
-  MissionProgress get _missionProgress {
+  /// Nama lomba untuk sertifikat: dari Info Lomba bila tertaut.
+  String _eventNameOf(ProjectListing project) =>
+      _competitions.byId(project.competitionId)?.title ?? project.event;
+
+  Future<void> _downloadCertificate(ProjectListing project) async {
+    try {
+      await shareCertificate(
+        memberName: _profile.name,
+        project: project,
+        eventName: _eventNameOf(project),
+      );
+    } on Exception {
+      _showMessage(
+        const SnackBar(content: Text('Sertifikat gagal dibuat. Coba lagi.')),
+      );
+    }
+  }
+
+  /// Status langkah memulai dihitung dari aktivitas siswa.
+  StartProgress get _startProgress {
     final name = _profile.name.trim().toLowerCase();
     bool isMe(String other) => other.trim().toLowerCase() == name;
     final store = widget.projectStore;
@@ -1293,16 +1287,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
             store.isMember(project.id, _profile.name))
           project,
     ];
-    return missionsFor(
-      MissionFacts(
+    return startStepsFor(
+      StartFacts(
         profileComplete:
             _profile.bio.trim().length >= 20 && _profile.skills.length >= 3,
         hasPhoto:
             ProfilePhotoScope.maybeOf(context)?.photoFor(_profile.name) != null,
-        applied: store.applications.any((a) => isMe(a.applicantName)),
-        submitted: _projects.any((p) => isMe(p.leader)),
+        appliedOrSubmitted:
+            store.applications.any((a) => isMe(a.applicantName)) ||
+            _projects.any((p) => isMe(p.leader)),
         joinedTeam: myTeams.isNotEmpty,
-        invitedSomeone: _talents.invitesSent > 0,
         finishedTask: _teamStore.taskEntries.any(
           (entry) => entry.value.any(
             (task) =>
@@ -1310,35 +1304,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
         ),
         addedWork: _teamStore.portfolioItems.any((i) => isMe(i.owner)),
-        recordedResult: myTeams.any((p) => p.result != null),
-        won: myTeams.any((p) => p.result?.isWinner ?? false),
       ),
     );
   }
 
-  void _startMission(MissionTarget target) {
-    switch (target) {
-      case MissionTarget.profile:
-        setState(() => _navigationIndex = 4);
-      case MissionTarget.feed:
-        setState(() {
+  void _openStartStep(StartTarget target) {
+    setState(() {
+      switch (target) {
+        case StartTarget.profile:
+          _navigationIndex = 4;
+        case StartTarget.feed:
           _navigationIndex = 0;
           _dashboardTab = 0;
-        });
-      case MissionTarget.submissions:
-        setState(() {
-          _navigationIndex = 0;
-          _dashboardTab = 1;
-        });
-      case MissionTarget.draft:
-        unawaited(_openDraftForm());
-      case MissionTarget.directory:
-        unawaited(_openTalentDirectory());
-      case MissionTarget.workspace:
-        setState(() => _navigationIndex = 2);
-      case MissionTarget.portfolio:
-        setState(() => _navigationIndex = 3);
-    }
+        case StartTarget.workspace:
+          _navigationIndex = 2;
+        case StartTarget.portfolio:
+          _navigationIndex = 3;
+      }
+    });
   }
 
   /// Proyek milik siswa yang dapat menerima anggota baru.
@@ -1536,8 +1519,8 @@ class _StudentSubmissionCard extends StatelessWidget {
                 StatusPill(label: label, color: color),
                 if (project.result case final result?)
                   StatusPill(
-                    label: '🏆 ${result.label}',
-                    color: ProjectNexusColors.gold,
+                    label: 'Hasil: ${result.label}',
+                    color: ProjectNexusColors.tealDark,
                   ),
               ],
             ),
@@ -1622,7 +1605,7 @@ class _StudentSubmissionCard extends StatelessWidget {
                   key: Key('find_members_${project.id}'),
                   onPressed: onFindMembers,
                   icon: const Icon(Icons.person_search_rounded),
-                  label: const Text('Cari anggota di Direktori Bakat'),
+                  label: const Text('Cari anggota di Direktori Siswa'),
                 ),
               ),
             ],
@@ -1680,19 +1663,13 @@ class _OverviewMetric extends StatelessWidget {
                 child: Icon(icon, size: 18, color: color),
               ),
               const SizedBox(height: 12),
-              // Angka berhitung naik saat Beranda dibuka.
-              TweenAnimationBuilder<double>(
-                tween: Tween(begin: 0, end: value.toDouble()),
-                duration: const Duration(milliseconds: 700),
-                curve: Curves.easeOutCubic,
-                builder: (context, animated, _) => Text(
-                  '${animated.round()}',
-                  style: const TextStyle(
-                    color: ProjectNexusColors.ink,
-                    fontSize: 24,
-                    fontWeight: FontWeight.w800,
-                    height: 1,
-                  ),
+              Text(
+                '$value',
+                style: const TextStyle(
+                  color: ProjectNexusColors.ink,
+                  fontSize: 24,
+                  fontWeight: FontWeight.w800,
+                  height: 1,
                 ),
               ),
               const SizedBox(height: 4),
@@ -1949,7 +1926,7 @@ class _RecordResultDialogState extends State<_RecordResultDialog> {
           const SizedBox(height: 4),
           const Text(
             'Setiap hasil layak dirayakan. Seluruh anggota tim akan mendapat '
-            'sertifikat di menu Lomba › Hall of Fame.',
+            'sertifikat di menu Lomba › Prestasi Siswa.',
             style: TextStyle(color: ProjectNexusColors.muted, fontSize: 13),
           ),
           const SizedBox(height: 14),
@@ -1997,7 +1974,7 @@ class _RecordResultDialogState extends State<_RecordResultDialog> {
   }
 }
 
-/// Pintasan dari Beranda ke Direktori Bakat.
+/// Pintasan dari Beranda ke Direktori Siswa.
 class _TalentShortcut extends StatelessWidget {
   const _TalentShortcut({required this.onTap});
 
@@ -2027,7 +2004,7 @@ class _TalentShortcut extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Direktori Bakat',
+                      'Direktori Siswa',
                       style: TextStyle(
                         fontWeight: FontWeight.w800,
                         color: ProjectNexusColors.tealDark,
