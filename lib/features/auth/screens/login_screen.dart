@@ -93,7 +93,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               autofillHints: const [AutofillHints.username],
                               decoration: InputDecoration(
                                 hintText: isStudent
-                                    ? 'contoh: 2413025074'
+                                    ? 'contoh: 2413020001'
                                     : 'nama@sekolah.sch.id',
                                 prefixIcon: Icon(
                                   isStudent

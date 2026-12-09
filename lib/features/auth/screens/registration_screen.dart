@@ -97,7 +97,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                               keyboardType: TextInputType.number,
                               textInputAction: TextInputAction.next,
                               decoration: const InputDecoration(
-                                hintText: 'contoh: 2413025074',
+                                hintText: 'contoh: 2413020001',
                               ),
                               validator: _validateNim,
                             ),
