@@ -14,6 +14,26 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
     }
 
+    function users(uid) {
+      return /databases/$(database)/documents/users/$(uid);
+    }
+
+    // Akun yang masih aktif. Akun yang dinonaktifkan admin tidak dapat
+    // menulis data apa pun, walau masih dapat masuk ke Firebase.
+    function member() {
+      return signedIn()
+        && exists(users(request.auth.uid))
+        && me().get('status', 'active') == 'active';
+    }
+
+    function isTeacher() {
+      return member() && me().role == 'teacher';
+    }
+
+    function isAdmin() {
+      return member() && me().role == 'admin';
+    }
+
     function unchanged(fields) {
       return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
     }
@@ -29,17 +49,49 @@ service cloud.firestore {
     }
 
     // Profil pengguna. Pendaftar hanya dapat membuat profil siswa untuk
-    // dirinya sendiri; akun guru dibuat oleh administrator sekolah.
+    // dirinya sendiri; akun guru dibuat oleh admin sekolah. Admin pertama
+    // dibuat sekali lewat jalur "admin pertama" di bawah.
     match /users/{uid} {
       allow read: if signedIn();
-      allow create: if signedIn()
-        && request.auth.uid == uid
-        && request.resource.data.role == 'student'
-        && request.resource.data.email == request.auth.token.email;
-      allow update: if signedIn()
-        && request.auth.uid == uid
-        && unchanged(['role', 'fullName', 'email']);
+      allow create: if signedIn() && (
+        (request.auth.uid == uid
+          && request.resource.data.role == 'student'
+          && request.resource.data.email == request.auth.token.email
+          && request.resource.data.get('status', 'active') == 'active')
+        || (isAdmin()
+          && request.resource.data.role == 'teacher'
+          && request.resource.data.get('status', 'active') == 'active')
+        || (request.auth.uid == uid
+          && request.resource.data.role == 'admin'
+          && request.resource.data.email == request.auth.token.email
+          && !exists(/databases/$(database)/documents/settings/admin_bootstrap)
+          && existsAfter(/databases/$(database)/documents/settings/admin_bootstrap))
+      );
+      // Pemilik mengubah profilnya sendiri; nama, peran, email, dan status
+      // tetap (dokumen lama tanpa status boleh diberi status aktif).
+      // Admin hanya mengubah status akun lain.
+      allow update: if signedIn() && (
+        (request.auth.uid == uid
+          && unchanged(['role', 'fullName', 'email'])
+          && (unchanged(['status'])
+            || (!('status' in resource.data)
+              && request.resource.data.status == 'active')))
+        || (isAdmin()
+          && request.auth.uid != uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+          && request.resource.data.status in ['active', 'inactive'])
+      );
       allow delete: if false;
+    }
+
+    // Penanda bahwa admin pertama sudah dibuat. Hanya dapat dibuat sekali,
+    // bersamaan dengan akun admin itu sendiri, lalu tidak dapat diubah.
+    match /settings/admin_bootstrap {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && !exists(/databases/$(database)/documents/settings/admin_bootstrap)
+        && getAfter(users(request.auth.uid)).data.role == 'admin';
+      allow update, delete: if false;
     }
 
     // Pemetaan NIM/username ke email, dibaca sebelum login. Hanya bisa dibaca
@@ -56,19 +108,19 @@ service cloud.firestore {
     match /projects/{projectId} {
       allow read: if signedIn();
       // Draf diajukan atas nama sendiri dan selalu mulai dari status menunggu.
-      allow create: if signedIn()
+      allow create: if member()
         && request.resource.data.id == projectId
         && request.resource.data.leader == me().fullName
         && request.resource.data.statusAcc == 'pending';
       // Ketua mengubah rekrutmen atau mengirim revisi (kembali ke menunggu);
       // guru pendamping menyetujui atau menolak. Ketua dan guru tidak berubah.
-      allow update: if signedIn()
+      allow update: if member()
         && unchanged(['id', 'leader', 'teacherName'])
         && (
           (resource.data.leader == me().fullName
             && (unchanged(['statusAcc']) || request.resource.data.statusAcc == 'pending'))
           || (resource.data.teacherName == me().fullName
-            && me().role == 'teacher'
+            && isTeacher()
             && request.resource.data.statusAcc in ['approved', 'rejected'])
         );
       allow delete: if false;
@@ -77,13 +129,13 @@ service cloud.firestore {
     match /applications/{applicationId} {
       allow read: if signedIn();
       // Lamaran dikirim atas nama sendiri ke proyek yang sedang membuka rekrutmen.
-      allow create: if signedIn()
+      allow create: if member()
         && request.resource.data.id == applicationId
         && request.resource.data.applicantName == me().fullName
         && request.resource.data.status == 'pending'
         && get(/databases/$(database)/documents/projects/$(request.resource.data.projectId)).data.recruitmentOpen == true;
       // Hanya ketua proyek yang memutuskan, dan hanya status yang berubah.
-      allow update: if signedIn()
+      allow update: if member()
         && get(/databases/$(database)/documents/projects/$(resource.data.projectId)).data.leader == me().fullName
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
         && request.resource.data.status in ['accepted', 'rejected'];
@@ -101,7 +153,7 @@ service cloud.firestore {
       }
 
       allow read: if signedIn();
-      allow write: if signedIn()
+      allow write: if member()
         && request.resource.data.projectId == projectId
         && isMember();
     }
@@ -110,62 +162,61 @@ service cloud.firestore {
     // pemiliknya yang dapat menambah, mengubah, dan menghapus.
     match /portfolio_items/{itemId} {
       allow read: if signedIn();
-      allow create: if signedIn()
+      allow create: if member()
         && request.resource.data.id == itemId
         && request.resource.data.owner == me().fullName;
-      allow update: if signedIn()
+      allow update: if member()
         && resource.data.owner == me().fullName
         && unchanged(['id', 'owner']);
-      allow delete: if signedIn() && resource.data.owner == me().fullName;
+      allow delete: if member() && resource.data.owner == me().fullName;
     }
 
     // Foto karya (base64). Foto tidak diubah, melainkan diganti dengan foto baru.
     match /portfolio_photos/{photoId} {
       allow read: if signedIn();
-      allow create: if signedIn()
+      allow create: if member()
         && request.resource.data.id == photoId
         && request.resource.data.owner == me().fullName
         && request.resource.data.data.size() < 1000000;
       allow update: if false;
-      allow delete: if signedIn() && resource.data.owner == me().fullName;
+      allow delete: if member() && resource.data.owner == me().fullName;
     }
 
     // Foto profil: terlihat oleh semua pengguna yang masuk, hanya pemiliknya
     // yang dapat mengganti atau menghapus.
     match /profile_photos/{photoId} {
       allow read: if signedIn();
-      allow create, update: if signedIn()
+      allow create, update: if member()
         && request.resource.data.id == photoId
         && request.resource.data.owner == me().fullName
         && request.resource.data.data.size() < 1000000;
-      allow delete: if signedIn() && resource.data.owner == me().fullName;
+      allow delete: if member() && resource.data.owner == me().fullName;
     }
 
     // Papan Info Lomba: dibaca semua pengguna, dipasang dan diubah guru.
     match /competitions/{competitionId} {
       allow read: if signedIn();
-      allow create, update: if signedIn()
-        && me().role == 'teacher'
+      allow create, update: if isTeacher()
         && request.resource.data.id == competitionId;
-      allow delete: if signedIn() && me().role == 'teacher';
+      allow delete: if isTeacher();
     }
 
     // Direktori Bakat: profil publik siswa. Hanya pemiliknya (siswa) yang
     // dapat membuat, mengubah, atau menghapus profilnya.
     match /talent_profiles/{profileId} {
       allow read: if signedIn();
-      allow create, update: if signedIn()
+      allow create, update: if member()
         && me().role == 'student'
         && request.resource.data.id == profileId
         && request.resource.data.name == me().fullName;
-      allow delete: if signedIn() && resource.data.name == me().fullName;
+      allow delete: if member() && resource.data.name == me().fullName;
     }
 
     // Diskusi tim: pesan dikirim atas nama sendiri oleh anggota tim atau guru
     // pendamping, maksimal 1000 karakter, dan tidak dapat diubah.
     match /team_messages/{messageId} {
       allow read: if signedIn();
-      allow create: if signedIn()
+      allow create: if member()
         && request.resource.data.id == messageId
         && request.resource.data.sender == me().fullName
         && request.resource.data.text is string
@@ -173,18 +224,18 @@ service cloud.firestore {
         && request.resource.data.text.size() <= 1000
         && onTeam(request.resource.data.projectId);
       allow update: if false;
-      allow delete: if signedIn() && resource.data.sender == me().fullName;
+      allow delete: if member() && resource.data.sender == me().fullName;
     }
 
     // Notifikasi hanya dapat dibaca penerimanya. Pengirim harus diri sendiri,
     // dan penerima hanya dapat menandai notifikasi sebagai sudah dibaca.
     match /notifications/{notificationId} {
       allow read: if signedIn() && resource.data.recipient == me().fullName;
-      allow create: if signedIn()
+      allow create: if member()
         && request.resource.data.id == notificationId
         && request.resource.data.sender == me().fullName
         && request.resource.data.read == false;
-      allow update: if signedIn()
+      allow update: if member()
         && resource.data.recipient == me().fullName
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
       allow delete: if false;
