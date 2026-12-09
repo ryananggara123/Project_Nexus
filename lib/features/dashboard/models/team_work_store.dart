@@ -29,6 +29,7 @@ class TeamWorkStore extends ChangeNotifier with CloudSync {
   final List<PortfolioItem> _portfolioItems = [];
   final Map<String, Uint8List> _images = {};
   final Set<String> _downloading = {};
+  final Set<String> _watchedWorkspaces = {};
   Future<void> _lastSave = Future.value();
 
   /// Selesai ketika penyimpanan terakhir ke database sudah tertulis.
@@ -287,22 +288,39 @@ class TeamWorkStore extends ChangeNotifier with CloudSync {
       notifyListeners();
       _persist();
     });
-    listenRemote(workspacesCollection, (documents) {
-      _tasks.clear();
-      for (final document in documents) {
-        final projectId = document['projectId'];
-        final tasks = document['tasks'];
-        if (projectId is! String || tasks is! List) continue;
-        _tasks[projectId] = [
-          for (final task in tasks)
-            if (task is Map)
-              if (WorkspaceTask.tryFromJson(Map<String, dynamic>.from(task))
-                  case final WorkspaceTask parsed)
-                parsed,
-        ];
-      }
-      notifyListeners();
-      _persist();
-    });
+  }
+
+  /// Mulai mendengarkan papan tugas [projectId] dari server bila belum.
+  /// Aturan keamanan hanya mengizinkan anggota tim dan guru pendamping
+  /// membaca papan tugas, jadi papan diambil per proyek, bukan sekaligus.
+  void watchWorkspace(String projectId) {
+    if (cloud == null || !_watchedWorkspaces.add(projectId)) return;
+    listenRemote(
+      workspacesCollection,
+      field: 'projectId',
+      isEqualTo: projectId,
+      (documents) {
+        final tasks = documents.isEmpty ? null : documents.single['tasks'];
+        if (tasks is List) {
+          _tasks[projectId] = [
+            for (final task in tasks)
+              if (task is Map)
+                if (WorkspaceTask.tryFromJson(Map<String, dynamic>.from(task))
+                    case final WorkspaceTask parsed)
+                  parsed,
+          ];
+        } else {
+          _tasks.remove(projectId);
+        }
+        notifyListeners();
+        _persist();
+      },
+    );
+  }
+
+  @override
+  void stopSync() {
+    _watchedWorkspaces.clear();
+    super.stopSync();
   }
 }

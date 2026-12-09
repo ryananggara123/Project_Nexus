@@ -152,7 +152,9 @@ service cloud.firestore {
           || (exists(application) && get(application).data.status == 'accepted');
       }
 
-      allow read: if signedIn();
+      // Hanya ketua, anggota yang diterima, dan guru pendamping yang dapat
+      // membaca. Aplikasi mengambil papan per proyek (where projectId ==).
+      allow read: if member() && onTeam(resource.data.projectId);
       allow write: if member()
         && request.resource.data.projectId == projectId
         && isMember();
@@ -212,10 +214,11 @@ service cloud.firestore {
       allow delete: if member() && resource.data.name == me().fullName;
     }
 
-    // Diskusi tim: pesan dikirim atas nama sendiri oleh anggota tim atau guru
-    // pendamping, maksimal 1000 karakter, dan tidak dapat diubah.
+    // Diskusi tim: pesan dibaca dan dikirim hanya oleh anggota tim atau guru
+    // pendamping, atas nama sendiri, maksimal 1000 karakter, tanpa diubah.
     match /team_messages/{messageId} {
-      allow read: if signedIn();
+      // Pesan hanya dapat dibaca anggota tim dan guru pendampingnya.
+      allow read: if member() && onTeam(resource.data.projectId);
       allow create: if member()
         && request.resource.data.id == messageId
         && request.resource.data.sender == me().fullName

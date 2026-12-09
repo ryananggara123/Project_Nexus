@@ -219,9 +219,13 @@ void main() {
     test('workspace tasks are shared by team members', () async {
       final cloud = MemoryCloudStore();
       await seedServer(cloud);
-      final leader = TeamWorkStore(seed: sampleSeed)..startSync(cloud);
+      final leader = TeamWorkStore(seed: sampleSeed)
+        ..startSync(cloud)
+        ..watchWorkspace('sample-water-iot');
       await _sync();
-      final member = TeamWorkStore(seed: sampleSeed)..startSync(cloud);
+      final member = TeamWorkStore(seed: sampleSeed)
+        ..startSync(cloud)
+        ..watchWorkspace('sample-water-iot');
       await _sync();
 
       const task = WorkspaceTask(

@@ -171,6 +171,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     widget.projectStore.addListener(_onStoreChanged);
     _teamStore.addListener(_onStoreChanged);
     _talents.addListener(_onStoreChanged);
+    _watchWorkspaces();
     _chat.addListener(_onStoreChanged);
     _incomingNotifications = _notifications.incoming.listen(_announce);
     if (!_isTeacherView) unawaited(_migrateLegacyProfile());
@@ -247,7 +248,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   void _onStoreChanged() {
+    _watchWorkspaces();
     if (mounted) setState(() {});
+  }
+
+  /// Papan tugas hanya diambil untuk proyek yang boleh dibuka pengguna,
+  /// sesuai aturan keamanan server.
+  void _watchWorkspaces() {
+    for (final project in _workspaceProjects) {
+      _teamStore.watchWorkspace(project.id);
+    }
   }
 
   @override
