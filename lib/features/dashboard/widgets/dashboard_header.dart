@@ -13,6 +13,8 @@ class AppHeader extends StatelessWidget {
     required this.isTeacherView,
     required this.onLogout,
     this.notificationButton,
+    this.subtitle,
+    this.showOnWideLayout = false,
     super.key,
   });
 
@@ -20,9 +22,16 @@ class AppHeader extends StatelessWidget {
   final VoidCallback onLogout;
   final Widget? notificationButton;
 
+  /// Teks kecil di bawah nama aplikasi; bawaan mengikuti peran.
+  final String? subtitle;
+
+  /// Tampil juga di layar lebar, untuk halaman tanpa navigasi samping.
+  final bool showOnWideLayout;
+
   @override
   Widget build(BuildContext context) {
-    if (MediaQuery.sizeOf(context).width >= wideLayoutBreakpoint) {
+    if (!showOnWideLayout &&
+        MediaQuery.sizeOf(context).width >= wideLayoutBreakpoint) {
       return const SizedBox.shrink();
     }
     return Padding(
@@ -48,9 +57,10 @@ class AppHeader extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  isTeacherView
-                      ? 'PANEL GURU PENDAMPING'
-                      : 'RUANG KOLABORASI SISWA',
+                  subtitle ??
+                      (isTeacherView
+                          ? 'PANEL GURU PENDAMPING'
+                          : 'RUANG KOLABORASI SISWA'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
