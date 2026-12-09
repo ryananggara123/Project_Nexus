@@ -28,7 +28,7 @@ Siswa yang ingin ikut lomba atau membuat proyek sering kesulitan menemukan rekan
 | Workspace tim | Papan tugas To-Do, In Progress, dan Done yang hanya dapat dibuka anggota tim dan guru pendamping. Tugas dapat ditambah, dipindah, diedit, dan dihapus. |
 | Portofolio & progres anggota | Tugas yang selesai tercatat otomatis sebagai kontribusi di portofolio, dan Workspace menampilkan jumlah tugas selesai setiap anggota. |
 | Foto karya | Karya portofolio dapat diberi foto dari kamera atau galeri (pemilih berkas di browser). Foto diperkecil, dibatasi 700 KB, lalu disimpan di database lokal dan di Firestore sehingga tampil di semua perangkat. Karya milik sendiri dapat diedit (termasuk mengganti atau menghapus foto) dan dihapus. |
-| Katalog prestasi & profil | Etalase prestasi sekolah serta profil yang dapat diedit (bio, keahlian, minat, waktu luang), dengan ringkasan kegiatan dan Riwayat Prestasi (hasil lomba beserta tombol unduh sertifikat). |
+| Profil | Profil yang diisi pengguna sendiri (bio, institusi, keahlian, minat, waktu luang) dan disimpan di dokumen akunnya di Firestore, dengan ringkasan kegiatan dan Riwayat Prestasi (hasil lomba beserta tombol unduh sertifikat). |
 | Foto profil | Foto dari kamera atau galeri, tersimpan di Firestore dan tampil di semua avatar (anggota tim, pelamar, kartu proyek). |
 | Keahlian umum | Keahlian dipilih dari tujuh kelompok (Umum, Seni & Budaya, Olahraga, Sains, Bahasa & Debat, Teknologi, Wirausaha) atau diketik sendiri, sehingga aplikasi dapat dipakai untuk lomba apa pun, bukan hanya lomba IT. |
 | Papan Info Lomba | Menu **Lomba**: guru memasang info lomba (bidang, tingkat, tenggat, hadiah, tautan) dengan hitung mundur berwarna. Siswa dapat langsung membuat tim dari halaman detail lomba. |
@@ -40,6 +40,7 @@ Siswa yang ingin ikut lomba atau membuat proyek sering kesulitan menemukan rekan
 | Pusat notifikasi | Lonceng dengan lencana jumlah belum dibaca. Guru diberi tahu saat ada draf atau revisi baru; siswa saat proyeknya disetujui atau ditolak, ada pelamar baru, lamarannya diputuskan, atau mendapat tugas baru. Notifikasi yang tiba saat aplikasi terbuka muncul sebagai pesan singkat; di Android, notifikasi yang tiba saat aplikasi di latar belakang muncul di bilah notifikasi HP. |
 | Aturan keamanan | `firestore.rules` membatasi akses sesuai peran: hanya pengguna yang masuk yang dapat membaca data, siswa tidak dapat menyetujui proyek atau mengubah perannya, dan notifikasi hanya dapat dibaca penerimanya. |
 | Mode lokal | Bila Firebase tidak tersedia (misalnya Windows desktop), aplikasi tetap berjalan dengan akun dan data di database lokal. Kata sandi akun lokal disimpan sebagai hash SHA-256. |
+| Data dari database | Aplikasi tidak memuat data karangan. Proyek, lomba, guru pendamping (akun berperan guru), dan profil semuanya dibaca dari Firestore; data contoh hanya ada di `test/fixtures/` untuk pengujian. |
 
 ## Tangkapan layar
 
@@ -78,7 +79,7 @@ Tampilan pada layar lebar (navigasi samping):
 - **crypto** (SHA-256) untuk hash kata sandi akun siswa
 - **image_picker** untuk mengambil foto karya dari kamera atau galeri
 - **flutter_local_notifications** untuk notifikasi sistem Android
-- **shared_preferences** untuk sesi login dan preferensi rekomendasi
+- **shared_preferences** untuk sesi login mode lokal
 - **flutter_test** untuk unit test dan widget test
 
 ## Struktur proyek
@@ -97,7 +98,7 @@ lib/
     │   ├── data/                 # layanan akun: lokal dan Firebase
     │   ├── models/  screens/  widgets/
     ├── dashboard/                # beranda, workspace, portofolio, profil
-    │   ├── data/                 # data contoh dan penyimpanan preferensi
+    │   ├── data/                 # pemindahan preferensi lama ke database akun
     │   ├── models/               # model, aturan alur proyek, rekomendasi
     │   ├── screens/
     │   └── widgets/
@@ -153,10 +154,10 @@ flutter test      # 100 pengujian: All tests passed
 
 - Foto karya disimpan sebagai base64 di Firestore (bukan Firebase Storage yang memerlukan paket Blaze berbayar), sehingga ukurannya dibatasi 700 KB.
 - Notifikasi sistem Android tampil selama aplikasi masih berjalan di latar belakang; notifikasi push saat aplikasi ditutup sepenuhnya memerlukan server (Cloud Functions) dan belum tersedia.
-- Karya contoh milik siswa fiktif tidak tersinkron ke server karena aturan keamanan hanya mengizinkan pemilik karya mengunggahnya.
 - Papan tugas satu proyek disimpan sebagai satu dokumen. Bila dua anggota mengubahnya pada saat yang sama, perubahan terakhir yang dipakai.
 - Pengguna dikenali lewat nama lengkap di data proyek, sehingga nama siswa sebaiknya unik.
-- Pada mode cloud, Direktori Siswa hanya berisi siswa yang sudah membuka aplikasi versi terbaru; siswa contoh hanya tampil pada mode lokal.
+- Direktori Siswa hanya berisi siswa yang sudah membuka aplikasi versi terbaru.
+- Akun guru masih dibuat lewat konsol atau skrip Firebase karena belum ada peran admin sekolah.
 - Pesan diskusi tim hanya dapat dikirim anggota tim, tetapi dapat dibaca semua pengguna yang masuk (sama seperti papan tugas Workspace). Pesan baru belum memunculkan notifikasi.
 - Ajakan bergabung yang sudah dikirim dicatat di perangkat pengirim, sehingga dari perangkat lain ajakan yang sama dapat terkirim lagi.
 - Prototipe ini belum ditujukan untuk menyimpan data siswa yang sensitif.
@@ -170,6 +171,7 @@ flutter test      # 100 pengujian: All tests passed
 | 3–4 | Firebase Authentication dan sinkronisasi realtime Cloud Firestore dengan aturan keamanan, pusat notifikasi, edit dan hapus karya portofolio dan tugas Workspace, sinkronisasi karya beserta fotonya, dan notifikasi sistem Android | Selesai |
 | 5–6 | Uji di HP Android, foto profil, desain ulang tampilan, keahlian non-IT, Papan Info Lomba, hasil lomba dan Hall of Fame, sertifikat PDF, Direktori Bakat, Misi Pemula dan level, serta diskusi tim | Selesai |
 | 7 | Penyesuaian kesan formal: poin, level, dan lencana dihapus; Misi Pemula menjadi Langkah memulai; lencana profil menjadi Riwayat Prestasi; Hall of Fame menjadi Prestasi Siswa; Direktori Bakat menjadi Direktori Siswa; bahasa notifikasi dan warna emas dibuat lebih formal | Selesai |
+| 8 | Semua data dibaca dari database: data contoh dipindahkan ke pengujian, guru pendamping diambil dari akun guru, profil disimpan di akun, tab Katalog prestasi dan proyek fiktif di Firestore dihapus | Selesai |
 
 ## Rencana menuju UAS
 
