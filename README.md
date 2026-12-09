@@ -160,7 +160,8 @@ flutter test      # 100 pengujian: All tests passed
 - Pengguna dikenali lewat nama lengkap di data proyek, sehingga nama siswa sebaiknya unik.
 - Direktori Siswa hanya berisi siswa yang sudah membuka aplikasi versi terbaru.
 - Akun guru dibuat admin dari aplikasi; email reset kata sandi hanya sampai ke alamat email yang benar-benar ada.
-- Pesan diskusi tim hanya dapat dikirim anggota tim, tetapi dapat dibaca semua pengguna yang masuk (sama seperti papan tugas Workspace). Pesan baru belum memunculkan notifikasi.
+- Pesan diskusi tim dan papan tugas Workspace hanya dapat dibaca anggota tim dan guru pendampingnya. Pesan baru belum memunculkan notifikasi.
+- Nama lengkap harus unik karena dipakai untuk mengenali pemilik proyek dan lamaran; pendaftaran dengan nama yang sudah dipakai ditolak.
 - Ajakan bergabung yang sudah dikirim dicatat di perangkat pengirim, sehingga dari perangkat lain ajakan yang sama dapat terkirim lagi.
 - Prototipe ini belum ditujukan untuk menyimpan data siswa yang sensitif.
 
@@ -175,6 +176,7 @@ flutter test      # 100 pengujian: All tests passed
 | 7 | Penyesuaian kesan formal: poin, level, dan lencana dihapus; Misi Pemula menjadi Langkah memulai; lencana profil menjadi Riwayat Prestasi; Hall of Fame menjadi Prestasi Siswa; Direktori Bakat menjadi Direktori Siswa; bahasa notifikasi dan warna emas dibuat lebih formal | Selesai |
 | 8 | Semua data dibaca dari database: data contoh dipindahkan ke pengujian, guru pendamping diambil dari akun guru, profil disimpan di akun, tab Katalog prestasi dan proyek fiktif di Firestore dihapus | Selesai |
 | 9 | Peran Admin sekolah (membuat akun guru, menonaktifkan akun) dan fitur Lupa kata sandi, dengan aturan keamanan yang membatasi admin hanya mengubah status akun | Selesai |
+| 10 | Perbaikan akhir: privasi Diskusi Tim dan Workspace, pencegahan nama ganda, dan pembersihan data | Selesai |
 
 ## Rencana menuju UAS
 
