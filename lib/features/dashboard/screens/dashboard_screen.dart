@@ -864,6 +864,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final pendingResults = _projects
         .where(
           (project) =>
+              project.result != null &&
               project.resultStatus == ResultStatus.pending &&
               project.teacherName == _currentTeacherName,
         )
