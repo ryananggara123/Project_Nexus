@@ -646,7 +646,7 @@ void main() {
     await _loginAs(tester, role: 'Guru');
 
     expect(find.text('Antrean persetujuan'), findsOneWidget);
-    expect(find.text('1 draf menunggu tinjauan'), findsOneWidget);
+    expect(find.text('1 draf dan 0 hasil lomba menunggu'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Draf Sistem Kebun Sekolah'),
       300,

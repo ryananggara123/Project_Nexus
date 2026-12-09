@@ -7,6 +7,11 @@ import '../../auth/models/user_role.dart';
 import '../../auth/widgets/auth_widgets.dart';
 import '../../competitions/models/competition.dart';
 import '../../competitions/models/competition_store.dart';
+import '../../competitions/models/result_proof_store.dart';
+import '../../../core/media/photo_picker.dart';
+
+import 'dart:typed_data';
+
 import '../../competitions/screens/competitions_screen.dart';
 import '../../discussion/models/team_chat_store.dart';
 import '../../discussion/screens/team_discussion_screen.dart';
@@ -52,6 +57,7 @@ class DashboardScreen extends StatefulWidget {
     this.competitionStore,
     this.talentStore,
     this.chatStore,
+    this.proofStore,
     this.studentName,
     this.teacherName,
     this.email,
@@ -89,6 +95,9 @@ class DashboardScreen extends StatefulWidget {
 
   /// Ruang diskusi tim. Bila kosong, layar membuat penyimpanan sendiri.
   final TeamChatStore? chatStore;
+
+  /// Foto sertifikat resmi sebagai bukti hasil lomba.
+  final ResultProofStore? proofStore;
   final String? studentName;
   final String? teacherName;
 
@@ -128,6 +137,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
   TeamChatStore? _ownedChatStore;
   late final TeamChatStore _chat =
       widget.chatStore ?? (_ownedChatStore = TeamChatStore());
+  ResultProofStore? _ownedProofStore;
+  late final ResultProofStore _proofs =
+      widget.proofStore ?? (_ownedProofStore = ResultProofStore());
 
   /// Profil disusun dari akun yang masuk; isinya berasal dari database.
   late ProfileData _profile = ProfileData(
@@ -173,6 +185,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     _talents.addListener(_onStoreChanged);
     _watchWorkspaces();
     _chat.addListener(_onStoreChanged);
+    _proofs.addListener(_onStoreChanged);
     _incomingNotifications = _notifications.incoming.listen(_announce);
     if (!_isTeacherView) unawaited(_migrateLegacyProfile());
   }
@@ -192,6 +205,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
     _teamStore.removeListener(_onStoreChanged);
     _talents.removeListener(_onStoreChanged);
     _chat.removeListener(_onStoreChanged);
+    _proofs.removeListener(_onStoreChanged);
+    _ownedProofStore?.dispose();
     _ownedTeamStore?.dispose();
     _ownedTalentStore?.dispose();
     _ownedChatStore?.dispose();
@@ -644,7 +659,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final results =
         [
           for (final project in _projects)
-            if (project.result != null &&
+            if (project.hasVerifiedResult &&
                 widget.projectStore.isMember(project.id, _profile.name))
               project,
         ]..sort(
@@ -846,13 +861,23 @@ class _DashboardScreenState extends State<DashboardScreen> {
         )
         .toList();
 
+    final pendingResults = _projects
+        .where(
+          (project) =>
+              project.resultStatus == ResultStatus.pending &&
+              project.teacherName == _currentTeacherName,
+        )
+        .toList();
+
     return MenuPage(
       header: _appHeader,
       children: [
         HeroBanner(
           eyebrow: 'TINJAUAN PROYEK',
           title: 'Antrean persetujuan',
-          subtitle: '${pendingProjects.length} draf menunggu tinjauan',
+          subtitle:
+              '${pendingProjects.length} draf dan ${pendingResults.length} '
+              'hasil lomba menunggu',
           description: 'Tinjau ide dan bantu siswa menyempurnakan rencananya.',
           icon: Icons.fact_check_outlined,
         ),
@@ -867,6 +892,29 @@ class _DashboardScreenState extends State<DashboardScreen> {
               onReject: () => _rejectProject(project),
             ),
           ),
+        const SizedBox(height: 28),
+        SectionTitle(
+          'Verifikasi hasil lomba',
+          trailing: '${pendingResults.length} menunggu',
+          subtitle:
+              'Periksa foto sertifikat resmi sebelum hasil tampil di '
+              'Prestasi Siswa.',
+        ),
+        const SizedBox(height: 12),
+        if (pendingResults.isEmpty)
+          const _VerificationEmptyState()
+        else
+          for (final project in pendingResults)
+            _ResultVerificationCard(
+              project: project,
+              eventName: _eventNameOf(project),
+              proof: project.resultProofId == null
+                  ? null
+                  : _proofs.proofFor(project.resultProofId!),
+              onOpenProof: _showProof,
+              onApprove: () => _verifyResult(project, true),
+              onReject: () => _verifyResult(project, false),
+            ),
       ],
     );
   }
@@ -1239,27 +1287,82 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  /// Ketua mencatat hasil lomba; hasilnya tampil di Prestasi Siswa.
+  /// Ketua mengajukan hasil lomba beserta foto sertifikat resmi. Hasil
+  /// tampil di Prestasi Siswa setelah diverifikasi guru pendamping.
   Future<void> _recordResult(ProjectListing project) async {
-    final recorded = await showDialog<(CompetitionResult, String)>(
+    final existingProof = project.resultProofId == null
+        ? null
+        : _proofs.proofFor(project.resultProofId!);
+    final recorded = await showDialog<(CompetitionResult, String, Uint8List)>(
       context: context,
-      builder: (context) => _RecordResultDialog(project: project),
+      builder: (context) =>
+          _RecordResultDialog(project: project, proof: existingProof),
     );
     if (recorded == null || !mounted) return;
+    final (result, note, proof) = recorded;
+    final proofId = identical(proof, existingProof)
+        ? project.resultProofId
+        : _proofs.save(
+            projectId: project.id,
+            owner: _profile.name,
+            photo: proof,
+          );
     final status = widget.projectStore.recordResult(
       projectId: project.id,
       leaderName: _profile.name,
       role: widget.role,
-      result: recorded.$1,
-      note: recorded.$2,
+      result: result,
+      note: note,
+      proofId: proofId,
     );
     _showMessage(
       SnackBar(
         content: Text(
           status == WorkflowActionResult.success
-              ? 'Hasil lomba dicatat. Lihat di menu Lomba › Prestasi Siswa.'
-              : 'Hasil lomba tidak dapat dicatat.',
+              ? 'Hasil lomba dikirim ke ${project.teacherName} untuk '
+                    'diverifikasi.'
+              : 'Hasil lomba tidak dapat diajukan.',
         ),
+      ),
+    );
+  }
+
+  /// Guru pendamping menyetujui atau menolak hasil lomba yang diajukan.
+  Future<void> _verifyResult(ProjectListing project, bool approve) async {
+    String? note;
+    if (!approve) {
+      note = await showDialog<String>(
+        context: context,
+        builder: (context) => const _RejectResultDialog(),
+      );
+      if (note == null || !mounted) return;
+    }
+    final status = widget.projectStore.verifyResult(
+      projectId: project.id,
+      teacherName: _currentTeacherName,
+      role: widget.role,
+      approve: approve,
+      note: note,
+    );
+    _showMessage(
+      SnackBar(
+        content: Text(switch (status) {
+          WorkflowActionResult.success when approve =>
+            'Hasil lomba terverifikasi dan tampil di Prestasi Siswa.',
+          WorkflowActionResult.success =>
+            'Hasil lomba dikembalikan kepada ketua tim.',
+          _ => 'Hasil lomba tidak dapat diverifikasi.',
+        }),
+      ),
+    );
+  }
+
+  void _showProof(Uint8List photo) {
+    showDialog<void>(
+      context: context,
+      builder: (context) => Dialog(
+        insetPadding: const EdgeInsets.all(16),
+        child: InteractiveViewer(child: Image.memory(photo)),
       ),
     );
   }
@@ -1525,8 +1628,14 @@ class _StudentSubmissionCard extends StatelessWidget {
                 StatusPill(label: label, color: color),
                 if (project.result case final result?)
                   StatusPill(
-                    label: 'Hasil: ${result.label}',
-                    color: ProjectNexusColors.tealDark,
+                    label:
+                        'Hasil: ${result.label} · '
+                        '${(project.resultStatus ?? ResultStatus.pending).label}',
+                    color: switch (project.resultStatus) {
+                      ResultStatus.verified => ProjectNexusColors.success,
+                      ResultStatus.rejected => ProjectNexusColors.error,
+                      _ => ProjectNexusColors.warning,
+                    },
                   ),
               ],
             ),
@@ -1615,7 +1724,20 @@ class _StudentSubmissionCard extends StatelessWidget {
                 ),
               ),
             ],
-            if (onRecordResult != null) ...[
+            if (project.resultStatus == ResultStatus.rejected &&
+                (project.resultReviewNote ?? '').isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Text(
+                'Catatan guru: ${project.resultReviewNote}',
+                style: const TextStyle(
+                  color: ProjectNexusColors.error,
+                  fontSize: 13,
+                ),
+              ),
+            ],
+            // Hasil yang sudah terverifikasi tidak dapat diubah siswa.
+            if (onRecordResult != null &&
+                project.resultStatus != ResultStatus.verified) ...[
               const SizedBox(height: 8),
               SizedBox(
                 width: double.infinity,
@@ -1623,11 +1745,11 @@ class _StudentSubmissionCard extends StatelessWidget {
                   key: Key('record_result_${project.id}'),
                   onPressed: onRecordResult,
                   icon: const Icon(Icons.emoji_events_outlined),
-                  label: Text(
-                    project.result == null
-                        ? 'Catat hasil lomba'
-                        : 'Ubah hasil lomba',
-                  ),
+                  label: Text(switch (project.resultStatus) {
+                    null => 'Ajukan hasil lomba',
+                    ResultStatus.rejected => 'Perbaiki hasil lomba',
+                    _ => 'Ubah pengajuan hasil',
+                  }),
                 ),
               ),
             ],
@@ -1896,11 +2018,15 @@ class _DetailLine extends StatelessWidget {
   }
 }
 
-/// Dialog ketua untuk memilih hasil lomba dan menulis catatan singkat.
+/// Dialog ketua untuk memilih hasil lomba, menulis catatan, dan mengunggah
+/// foto sertifikat resmi dari penyelenggara sebagai bukti.
 class _RecordResultDialog extends StatefulWidget {
-  const _RecordResultDialog({required this.project});
+  const _RecordResultDialog({required this.project, this.proof});
 
   final ProjectListing project;
+
+  /// Bukti yang sudah pernah diunggah, bila ada.
+  final Uint8List? proof;
 
   @override
   State<_RecordResultDialog> createState() => _RecordResultDialogState();
@@ -1909,6 +2035,8 @@ class _RecordResultDialog extends StatefulWidget {
 class _RecordResultDialogState extends State<_RecordResultDialog> {
   late CompetitionResult? _result = widget.project.result;
   late final _note = TextEditingController(text: widget.project.resultNote);
+  late Uint8List? _proof = widget.proof;
+  String? _proofError;
 
   @override
   void dispose() {
@@ -1916,11 +2044,29 @@ class _RecordResultDialogState extends State<_RecordResultDialog> {
     super.dispose();
   }
 
+  Future<void> _pick(PhotoSource source) async {
+    try {
+      final photo = await PhotoPicker.instance.pick(source);
+      if (photo == null || !mounted) return;
+      if (photo.length > PhotoPicker.maxBytes) {
+        setState(() => _proofError = 'Ukuran foto melebihi 700 KB.');
+        return;
+      }
+      setState(() {
+        _proof = photo;
+        _proofError = null;
+      });
+    } on Exception {
+      if (mounted) setState(() => _proofError = 'Foto tidak dapat dibuka.');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final proof = _proof;
     return AlertDialog(
       scrollable: true,
-      title: const Text('Catat hasil lomba'),
+      title: const Text('Ajukan hasil lomba'),
       content: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -1930,10 +2076,13 @@ class _RecordResultDialogState extends State<_RecordResultDialog> {
             style: const TextStyle(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 4),
-          const Text(
-            'Setiap hasil layak dirayakan. Seluruh anggota tim akan mendapat '
-            'sertifikat di menu Lomba › Prestasi Siswa.',
-            style: TextStyle(color: ProjectNexusColors.muted, fontSize: 13),
+          Text(
+            'Hasil akan diperiksa ${widget.project.teacherName} sebelum tampil '
+            'di Prestasi Siswa dan sertifikat dapat diunduh.',
+            style: const TextStyle(
+              color: ProjectNexusColors.muted,
+              fontSize: 13,
+            ),
           ),
           const SizedBox(height: 14),
           Wrap(
@@ -1961,6 +2110,57 @@ class _RecordResultDialogState extends State<_RecordResultDialog> {
               alignLabelWithHint: true,
             ),
           ),
+          const SizedBox(height: 16),
+          const Text(
+            'Foto sertifikat resmi',
+            style: TextStyle(fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Foto sertifikat atau piagam dari penyelenggara lomba sebagai bukti.',
+            style: TextStyle(color: ProjectNexusColors.muted, fontSize: 12.5),
+          ),
+          const SizedBox(height: 8),
+          if (proof != null)
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: Image.memory(
+                proof,
+                key: const Key('result_proof_preview'),
+                height: 160,
+                width: double.infinity,
+                fit: BoxFit.cover,
+              ),
+            ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            children: [
+              OutlinedButton.icon(
+                key: const Key('result_proof_camera'),
+                onPressed: () => _pick(PhotoSource.camera),
+                icon: const Icon(Icons.photo_camera_outlined),
+                label: const Text('Kamera'),
+              ),
+              OutlinedButton.icon(
+                key: const Key('result_proof_gallery'),
+                onPressed: () => _pick(PhotoSource.gallery),
+                icon: const Icon(Icons.photo_library_outlined),
+                label: const Text('Galeri'),
+              ),
+            ],
+          ),
+          if (_proofError case final error?)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                error,
+                style: const TextStyle(
+                  color: ProjectNexusColors.error,
+                  fontSize: 12.5,
+                ),
+              ),
+            ),
         ],
       ),
       actions: [
@@ -1970,12 +2170,191 @@ class _RecordResultDialogState extends State<_RecordResultDialog> {
         ),
         FilledButton(
           key: const Key('result_save'),
-          onPressed: _result == null
+          onPressed: _result == null || proof == null
               ? null
-              : () => Navigator.pop(context, (_result!, _note.text)),
-          child: const Text('Simpan hasil'),
+              : () => Navigator.pop(context, (_result!, _note.text, proof)),
+          child: const Text('Kirim ke guru'),
         ),
       ],
+    );
+  }
+}
+
+/// Catatan guru saat mengembalikan hasil lomba kepada ketua tim.
+class _RejectResultDialog extends StatefulWidget {
+  const _RejectResultDialog();
+
+  @override
+  State<_RejectResultDialog> createState() => _RejectResultDialogState();
+}
+
+class _RejectResultDialogState extends State<_RejectResultDialog> {
+  final _note = TextEditingController();
+
+  @override
+  void dispose() {
+    _note.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Tolak hasil lomba'),
+      content: TextField(
+        key: const Key('result_reject_note'),
+        controller: _note,
+        autofocus: true,
+        minLines: 2,
+        maxLines: 4,
+        decoration: const InputDecoration(
+          labelText: 'Alasan penolakan',
+          hintText: 'Contoh: Foto sertifikat tidak terbaca.',
+          alignLabelWithHint: true,
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Batal'),
+        ),
+        FilledButton(
+          key: const Key('result_reject_save'),
+          onPressed: () => Navigator.pop(context, _note.text.trim()),
+          child: const Text('Kembalikan ke siswa'),
+        ),
+      ],
+    );
+  }
+}
+
+class _VerificationEmptyState extends StatelessWidget {
+  const _VerificationEmptyState();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Padding(
+      padding: EdgeInsets.symmetric(vertical: 20),
+      child: Text(
+        'Tidak ada hasil lomba yang menunggu verifikasi.',
+        textAlign: TextAlign.center,
+        style: TextStyle(color: ProjectNexusColors.muted),
+      ),
+    );
+  }
+}
+
+/// Hasil lomba yang diajukan ketua tim, lengkap dengan foto sertifikatnya.
+class _ResultVerificationCard extends StatelessWidget {
+  const _ResultVerificationCard({
+    required this.project,
+    required this.eventName,
+    required this.proof,
+    required this.onOpenProof,
+    required this.onApprove,
+    required this.onReject,
+  });
+
+  final ProjectListing project;
+  final String eventName;
+  final Uint8List? proof;
+  final ValueChanged<Uint8List> onOpenProof;
+  final VoidCallback onApprove;
+  final VoidCallback onReject;
+
+  @override
+  Widget build(BuildContext context) {
+    final proof = this.proof;
+    return Card(
+      key: Key('verify_${project.id}'),
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            StatusPill(
+              label: 'Diajukan: ${project.result!.label}',
+              color: ProjectNexusColors.warning,
+            ),
+            const SizedBox(height: 10),
+            Text(
+              project.title,
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              '$eventName · Ketua: ${project.leader}',
+              style: const TextStyle(
+                color: ProjectNexusColors.muted,
+                fontSize: 12.5,
+              ),
+            ),
+            if ((project.resultNote ?? '').isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(project.resultNote!, style: const TextStyle(fontSize: 13)),
+            ],
+            const SizedBox(height: 12),
+            if (proof != null)
+              InkWell(
+                key: Key('verify_proof_${project.id}'),
+                onTap: () => onOpenProof(proof),
+                borderRadius: BorderRadius.circular(12),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: Image.memory(
+                    proof,
+                    height: 180,
+                    width: double.infinity,
+                    fit: BoxFit.cover,
+                  ),
+                ),
+              )
+            else
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: ProjectNexusColors.field,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  project.resultProofId == null
+                      ? 'Belum ada foto sertifikat. Hasil ini dicatat sebelum '
+                            'verifikasi diwajibkan.'
+                      : 'Memuat foto sertifikat…',
+                  style: const TextStyle(
+                    color: ProjectNexusColors.muted,
+                    fontSize: 13,
+                  ),
+                ),
+              ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    key: Key('verify_reject_${project.id}'),
+                    onPressed: onReject,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: ProjectNexusColors.error,
+                    ),
+                    child: const Text('Tolak'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: FilledButton(
+                    key: Key('verify_approve_${project.id}'),
+                    onPressed: onApprove,
+                    child: const Text('Setujui'),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

@@ -13,6 +13,7 @@ import 'package:project_nexus/features/dashboard/models/dashboard_models.dart';
 import 'package:project_nexus/features/dashboard/models/project_application.dart';
 import 'package:project_nexus/features/dashboard/models/project_workflow_store.dart';
 import 'package:project_nexus/features/dashboard/screens/dashboard_screen.dart';
+import 'package:project_nexus/features/notifications/models/app_notification.dart';
 import 'package:project_nexus/features/notifications/models/notification_store.dart';
 import 'package:project_nexus/features/dashboard/models/team_work_store.dart';
 
@@ -104,26 +105,105 @@ void main() {
       expect(project.resultAt, isNotNull);
     });
 
-    test('the whole team and the teacher are congratulated', () {
+    test('a submitted result waits for the teacher, then the team is told', () {
       store.recordResult(
         projectId: 'sample-water-iot',
         leaderName: 'Nadia Putri',
         role: UserRole.student,
         result: CompetitionResult.champion2,
         note: 'Inovasi terbaik.',
+        proofId: 'bukti-sample-water-iot',
       );
-      for (final name in [
-        'Ryan Anggara Deki',
-        'Rizky Ramadhan',
-        'Budi Santoso',
-      ]) {
+      ProjectListing project() =>
+          store.projects.firstWhere((p) => p.id == 'sample-water-iot');
+      expect(project().resultStatus, ResultStatus.pending);
+      expect(project().hasVerifiedResult, isFalse);
+      // Hanya guru pendamping yang diberi tahu untuk memverifikasi.
+      expect(
+        notifications.notificationsFor('Budi Santoso').single.type,
+        NotificationType.resultSubmitted,
+      );
+      expect(notifications.notificationsFor('Ryan Anggara Deki'), isEmpty);
+
+      // Siswa tidak dapat memverifikasi; guru lain juga tidak.
+      expect(
+        store.verifyResult(
+          projectId: 'sample-water-iot',
+          teacherName: 'Nadia Putri',
+          role: UserRole.student,
+          approve: true,
+        ),
+        WorkflowActionResult.notAuthorized,
+      );
+      expect(
+        store.verifyResult(
+          projectId: 'sample-water-iot',
+          teacherName: 'Siti Rahmawati',
+          role: UserRole.teacher,
+          approve: true,
+        ),
+        WorkflowActionResult.notAssignedTeacher,
+      );
+
+      expect(
+        store.verifyResult(
+          projectId: 'sample-water-iot',
+          teacherName: 'Budi Santoso',
+          role: UserRole.teacher,
+          approve: true,
+        ),
+        WorkflowActionResult.success,
+      );
+      expect(project().hasVerifiedResult, isTrue);
+      for (final name in ['Ryan Anggara Deki', 'Rizky Ramadhan']) {
         expect(
           notifications.notificationsFor(name).single.body,
           contains('meraih Juara 2'),
         );
       }
-      // Ketua tidak diberi tahu atas tindakannya sendiri.
-      expect(notifications.notificationsFor('Nadia Putri'), isEmpty);
+      // Hasil yang sudah terverifikasi tidak dapat diubah ketua.
+      expect(
+        store.recordResult(
+          projectId: 'sample-water-iot',
+          leaderName: 'Nadia Putri',
+          role: UserRole.student,
+          result: CompetitionResult.champion1,
+        ),
+        WorkflowActionResult.invalidTransition,
+      );
+    });
+
+    test('a rejected result goes back to the leader with a note', () {
+      store.recordResult(
+        projectId: 'sample-water-iot',
+        leaderName: 'Nadia Putri',
+        role: UserRole.student,
+        result: CompetitionResult.champion1,
+      );
+      store.verifyResult(
+        projectId: 'sample-water-iot',
+        teacherName: 'Budi Santoso',
+        role: UserRole.teacher,
+        approve: false,
+        note: 'Foto sertifikat tidak terbaca.',
+      );
+      final project = store.projects.firstWhere(
+        (p) => p.id == 'sample-water-iot',
+      );
+      expect(project.resultStatus, ResultStatus.rejected);
+      expect(project.resultReviewNote, 'Foto sertifikat tidak terbaca.');
+      expect(
+        notifications.notificationsFor('Nadia Putri').single.body,
+        'Foto sertifikat tidak terbaca.',
+      );
+    });
+
+    test('results recorded before verification are treated as pending', () {
+      final json = sampleProjectsWithResult().toJson()..remove('resultStatus');
+      expect(
+        ProjectListing.tryFromJson(json)!.resultStatus,
+        ResultStatus.pending,
+      );
     });
 
     test('results survive conversion to JSON', () {
@@ -204,6 +284,15 @@ void main() {
         result: CompetitionResult.champion1,
       );
       await tester.tap(find.byKey(const Key('competition_tab_fame')));
+      await tester.pumpAndSettle();
+      // Belum tampil sebelum diverifikasi guru.
+      expect(find.byKey(const Key('fame_sample-water-iot')), findsNothing);
+      store.verifyResult(
+        projectId: 'sample-water-iot',
+        teacherName: 'Budi Santoso',
+        role: UserRole.teacher,
+        approve: true,
+      );
       await tester.pumpAndSettle();
 
       expect(find.text('Prestasi Siswa'), findsWidgets);

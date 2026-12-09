@@ -7,6 +7,7 @@ import '../../../core/storage/local_database.dart';
 import '../../../core/storage/seed_data.dart';
 import '../../admin/screens/admin_screen.dart';
 import '../../competitions/models/competition_store.dart';
+import '../../competitions/models/result_proof_store.dart';
 import '../../dashboard/models/profile_photo_store.dart';
 import '../../discussion/models/team_chat_store.dart';
 import '../../talent/models/talent_store.dart';
@@ -78,6 +79,9 @@ class _AuthGateState extends State<AuthGate> {
     database: widget.database,
     seed: widget.seed,
   );
+  late final ResultProofStore _proofStore = ResultProofStore(
+    database: widget.database,
+  );
   late final TalentStore _talentStore = TalentStore(
     database: widget.database,
     seed: widget.seed,
@@ -104,6 +108,7 @@ class _AuthGateState extends State<AuthGate> {
     _photoStore.dispose();
     _competitionStore.dispose();
     _talentStore.dispose();
+    _proofStore.dispose();
     _chatStore.dispose();
     _notificationStore.dispose();
     super.dispose();
@@ -126,6 +131,7 @@ class _AuthGateState extends State<AuthGate> {
       _photoStore.startSync(cloud);
       _competitionStore.startSync(cloud);
       _talentStore.startSync(cloud);
+      _proofStore.startSync(cloud);
       _chatStore.startSync(cloud);
       _notificationStore.startSync(cloud, account.name);
     }
@@ -164,6 +170,7 @@ class _AuthGateState extends State<AuthGate> {
     _photoStore.stopSync();
     _competitionStore.stopSync();
     _talentStore.stopSync();
+    _proofStore.stopSync();
     _chatStore.stopSync();
     _notificationStore.stopSync();
     await _accounts.signOut();
@@ -209,6 +216,7 @@ class _AuthGateState extends State<AuthGate> {
         notificationStore: _notificationStore,
         competitionStore: _competitionStore,
         talentStore: _talentStore,
+        proofStore: _proofStore,
         chatStore: _chatStore,
         onLogout: _leave,
       ),

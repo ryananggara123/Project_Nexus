@@ -43,7 +43,7 @@ class _CompetitionsScreenState extends State<CompetitionsScreen> {
   DateTime get _today => DateTime.now();
 
   List<ProjectListing> get _results =>
-      widget.projects.where((project) => project.result != null).toList()
+      widget.projects.where((project) => project.hasVerifiedResult).toList()
         ..sort((a, b) {
           final byRank = a.result!.index.compareTo(b.result!.index);
           if (byRank != 0) return byRank;
@@ -159,8 +159,9 @@ class _CompetitionsScreenState extends State<CompetitionsScreen> {
         const _EmptyState(
           icon: Icons.workspace_premium_outlined,
           text:
-              'Belum ada hasil lomba yang dicatat. Ketua tim dapat mencatatnya '
-              'dari Beranda › Pengajuan saya.',
+              'Belum ada hasil lomba yang terverifikasi. Ketua tim mengajukan '
+              'hasil beserta foto sertifikat dari Beranda › Pengajuan saya, '
+              'lalu hasil tampil di sini setelah disetujui guru pendamping.',
         )
       else
         for (final project in results)
