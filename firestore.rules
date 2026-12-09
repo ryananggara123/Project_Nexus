@@ -106,19 +106,32 @@ service cloud.firestore {
     }
 
     match /projects/{projectId} {
+      // Ketua tidak dapat memverifikasi hasil lombanya sendiri: hasil yang
+      // diubah ketua selalu kembali menunggu verifikasi guru, dan hasil yang
+      // sudah terverifikasi tidak dapat diubah lagi oleh ketua.
+      function leaderResultOk() {
+        return unchanged(['result', 'resultNote', 'resultAt', 'resultStatus',
+            'resultProofId', 'resultReviewNote'])
+          || (resource.data.get('resultStatus', null) != 'verified'
+            && request.resource.data.resultStatus == 'pending');
+      }
+
       allow read: if signedIn();
-      // Draf diajukan atas nama sendiri dan selalu mulai dari status menunggu.
+      // Draf diajukan atas nama sendiri dan selalu mulai dari status menunggu,
+      // tanpa hasil lomba.
       allow create: if member()
         && request.resource.data.id == projectId
         && request.resource.data.leader == me().fullName
-        && request.resource.data.statusAcc == 'pending';
+        && request.resource.data.statusAcc == 'pending'
+        && request.resource.data.get('resultStatus', null) == null;
       // Ketua mengubah rekrutmen atau mengirim revisi (kembali ke menunggu);
       // guru pendamping menyetujui atau menolak. Ketua dan guru tidak berubah.
       allow update: if member()
         && unchanged(['id', 'leader', 'teacherName'])
         && (
           (resource.data.leader == me().fullName
-            && (unchanged(['statusAcc']) || request.resource.data.statusAcc == 'pending'))
+            && (unchanged(['statusAcc']) || request.resource.data.statusAcc == 'pending')
+            && leaderResultOk())
           || (resource.data.teacherName == me().fullName
             && isTeacher()
             && request.resource.data.statusAcc in ['approved', 'rejected'])
@@ -193,6 +206,18 @@ service cloud.firestore {
         && request.resource.data.owner == me().fullName
         && request.resource.data.data.size() < 1000000;
       allow delete: if member() && resource.data.owner == me().fullName;
+    }
+
+    // Foto sertifikat resmi sebagai bukti hasil lomba: diunggah ketua proyek,
+    // dibaca anggota tim dan guru pendamping yang memverifikasi.
+    match /result_proofs/{proofId} {
+      allow read: if member() && onTeam(resource.data.projectId);
+      allow create, update: if member()
+        && request.resource.data.id == proofId
+        && request.resource.data.owner == me().fullName
+        && request.resource.data.data.size() < 1000000
+        && get(/databases/$(database)/documents/projects/$(request.resource.data.projectId)).data.leader == me().fullName;
+      allow delete: if false;
     }
 
     // Papan Info Lomba: dibaca semua pengguna, dipasang dan diubah guru.
