@@ -73,6 +73,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               options: const {
                                 UserRole.student: 'Siswa',
                                 UserRole.teacher: 'Guru',
+                                UserRole.admin: 'Admin',
                               },
                               selected: _selectedRole,
                               onChanged: (role) =>
@@ -150,7 +151,15 @@ class _LoginScreenState extends State<LoginScreen> {
                                 return null;
                               },
                             ),
-                            const SizedBox(height: 28),
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: TextButton(
+                                key: const Key('forgot_password'),
+                                onPressed: _busy ? null : _forgotPassword,
+                                child: const Text('Lupa kata sandi?'),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
                             FilledButton(
                               key: const Key('login_submit'),
                               onPressed: _busy ? null : _submit,
@@ -191,7 +200,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               const Padding(
                                 padding: EdgeInsets.symmetric(vertical: 12),
                                 child: Text(
-                                  'Akun guru dikelola oleh administrator sekolah.',
+                                  'Akun guru dan admin dikelola oleh admin sekolah.',
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
                                     color: ProjectNexusColors.muted,
@@ -253,6 +262,34 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  /// Mengirim tautan pembuatan kata sandi baru ke email akun.
+  Future<void> _forgotPassword() async {
+    final identifier = await showDialog<String>(
+      context: context,
+      builder: (context) =>
+          _ForgotPasswordDialog(initial: _identifierController.text.trim()),
+    );
+    if (identifier == null || identifier.isEmpty || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await widget.accounts.resetPassword(identifier);
+      if (mounted) {
+        _showMessage(
+          const SnackBar(
+            content: Text(
+              'Tautan untuk membuat kata sandi baru telah dikirim ke email '
+              'akunmu. Periksa juga folder spam.',
+            ),
+          ),
+        );
+      }
+    } on AccountException catch (error) {
+      if (mounted) _showMessage(SnackBar(content: Text(error.message)));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   void _showMessage(SnackBar message) {
     final messenger = ScaffoldMessenger.of(context);
     messenger.removeCurrentSnackBar();
@@ -267,5 +304,65 @@ class _LoginScreenState extends State<LoginScreen> {
     return _isValidEmail(value) ||
         RegExp(r'^\d{6,20}$').hasMatch(value) ||
         RegExp(r'^[a-zA-Z0-9._-]{3,30}$').hasMatch(value);
+  }
+}
+
+class _ForgotPasswordDialog extends StatefulWidget {
+  const _ForgotPasswordDialog({required this.initial});
+
+  final String initial;
+
+  @override
+  State<_ForgotPasswordDialog> createState() => _ForgotPasswordDialogState();
+}
+
+class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
+  late final _controller = TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Lupa kata sandi'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Masukkan email, NIM, atau username akunmu. Tautan untuk membuat '
+            'kata sandi baru akan dikirim ke email yang terdaftar.',
+            style: TextStyle(color: ProjectNexusColors.muted, height: 1.45),
+          ),
+          const SizedBox(height: 14),
+          TextField(
+            key: const Key('forgot_identifier'),
+            controller: _controller,
+            autofocus: true,
+            keyboardType: TextInputType.emailAddress,
+            decoration: const InputDecoration(
+              hintText: 'Email, NIM, atau username',
+              prefixIcon: Icon(Icons.mail_outline_rounded, size: 20),
+            ),
+            onSubmitted: (value) => Navigator.pop(context, value.trim()),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Batal'),
+        ),
+        FilledButton(
+          key: const Key('forgot_submit'),
+          onPressed: () => Navigator.pop(context, _controller.text.trim()),
+          child: const Text('Kirim tautan'),
+        ),
+      ],
+    );
   }
 }

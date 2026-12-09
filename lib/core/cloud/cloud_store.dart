@@ -9,7 +9,8 @@ import 'package:flutter/foundation.dart';
 abstract interface class CloudStore {
   /// Mengalirkan seluruh dokumen [collection] setiap kali ada perubahan dari
   /// perangkat mana pun. Bila [field] diisi, hanya dokumen dengan
-  /// `field == isEqualTo` yang dikirim.
+  /// `field == isEqualTo` yang dikirim. Dokumen tanpa kolom `id` diberi ID
+  /// dokumennya pada kolom itu.
   Stream<List<Map<String, dynamic>>> watch(
     String collection, {
     String? field,
@@ -19,6 +20,9 @@ abstract interface class CloudStore {
   Future<Map<String, dynamic>?> get(String collection, String id);
 
   Future<void> set(String collection, String id, Map<String, dynamic> data);
+
+  /// Mengubah sebagian kolom dokumen yang sudah ada; kolom lain tetap.
+  Future<void> update(String collection, String id, Map<String, dynamic> data);
 
   Future<void> delete(String collection, String id);
 }
@@ -45,8 +49,11 @@ class MemoryCloudStore implements CloudStore {
     Object? isEqualTo,
   }) {
     List<Map<String, dynamic>> matching() => [
-      for (final document in _documents(collection).values)
-        if (field == null || document[field] == isEqualTo) _copy(document),
+      for (final MapEntry(key: id, value: document) in _documents(
+        collection,
+      ).entries)
+        if (field == null || document[field] == isEqualTo)
+          {'id': id, ..._copy(document)},
     ];
 
     late final StreamController<List<Map<String, dynamic>>> controller;
@@ -76,6 +83,18 @@ class MemoryCloudStore implements CloudStore {
     Map<String, dynamic> data,
   ) async {
     _documents(collection)[id] = _copy(data);
+    _changes.add(collection);
+  }
+
+  @override
+  Future<void> update(
+    String collection,
+    String id,
+    Map<String, dynamic> data,
+  ) async {
+    final document = _documents(collection)[id];
+    if (document == null) throw StateError('Dokumen $collection/$id tidak ada');
+    document.addAll(_copy(data));
     _changes.add(collection);
   }
 

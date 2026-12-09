@@ -1,4 +1,5 @@
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 
 import 'cloud_account_service.dart';
 
@@ -33,6 +34,33 @@ class FirebaseAuthBackend implements AuthBackend {
     );
     return credential.user!.uid;
   });
+
+  /// Akun baru dibuat lewat aplikasi Firebase kedua, sehingga admin yang
+  /// sedang masuk tidak ikut keluar.
+  @override
+  Future<String> createOtherUser(String email, String password) =>
+      _run(() async {
+        final helper = await _helperApp();
+        final auth = FirebaseAuth.instanceFor(app: helper);
+        final credential = await auth.createUserWithEmailAndPassword(
+          email: email,
+          password: password,
+        );
+        await auth.signOut();
+        return credential.user!.uid;
+      });
+
+  Future<FirebaseApp> _helperApp() async {
+    const name = 'pembuat-akun';
+    for (final app in Firebase.apps) {
+      if (app.name == name) return app;
+    }
+    return Firebase.initializeApp(name: name, options: _auth.app.options);
+  }
+
+  @override
+  Future<void> sendPasswordReset(String email) =>
+      _run(() => _auth.sendPasswordResetEmail(email: email));
 
   @override
   Future<void> signOut() => _auth.signOut();

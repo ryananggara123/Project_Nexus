@@ -33,6 +33,25 @@ class MemoryAuthBackend implements AuthBackend {
   @override
   Future<void> signOut() async => _currentUserId = null;
 
+  /// Email yang diminta untuk reset kata sandi.
+  final List<String> resetRequests = [];
+
+  @override
+  Future<String> createOtherUser(String email, String password) async {
+    final current = _currentUserId;
+    final uid = await createUser(email, password);
+    _currentUserId = current;
+    return uid;
+  }
+
+  @override
+  Future<void> sendPasswordReset(String email) async {
+    if (!_users.containsKey(email.toLowerCase())) {
+      throw const AuthBackendException('user-not-found');
+    }
+    resetRequests.add(email.toLowerCase());
+  }
+
   /// Membuat akun guru seperti yang dilakukan administrator sekolah.
   Future<void> addTeacher(
     MemoryCloudStore cloud, {

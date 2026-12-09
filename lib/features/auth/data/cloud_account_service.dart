@@ -15,6 +15,13 @@ abstract interface class AuthBackend {
 
   Future<String> createUser(String email, String password);
 
+  /// Membuat akun untuk orang lain (misalnya admin membuatkan akun guru)
+  /// tanpa mengganti akun yang sedang masuk. Mengembalikan ID akun baru.
+  Future<String> createOtherUser(String email, String password);
+
+  /// Mengirim email berisi tautan untuk membuat kata sandi baru.
+  Future<void> sendPasswordReset(String email);
+
   Future<void> signOut();
 }
 
@@ -50,7 +57,10 @@ class CloudAccountService implements AccountService {
       final userId = await _auth.currentUserId();
       if (userId == null) return null;
       final account = await _profile(userId);
-      if (account == null) await _auth.signOut();
+      if (account == null || !account.active) {
+        await _auth.signOut();
+        return null;
+      }
       return account;
     } on Object {
       // Profil tidak dapat dibaca (misalnya offline): pengguna masuk ulang.
@@ -77,6 +87,10 @@ class CloudAccountService implements AccountService {
       }
 
       final account = await _profile(userId);
+      if (account != null && account.role == role && !account.active) {
+        await _auth.signOut();
+        throw const AccountException(inactiveMessage);
+      }
       if (account == null || account.role != role) {
         await _auth.signOut();
         throw AccountException(
@@ -151,7 +165,7 @@ class CloudAccountService implements AccountService {
     return updated;
   }
 
-  /// Guru diambil dari akun berperan guru di koleksi `users`.
+  /// Guru diambil dari akun berperan guru yang masih aktif.
   @override
   Future<List<String>> teacherNames() async {
     final documents = await _cloud
@@ -159,9 +173,71 @@ class CloudAccountService implements AccountService {
         .first;
     return [
       for (final document in documents)
-        if (document['fullName'] case final String name) name,
+        if (document['status'] != 'inactive')
+          if (document['fullName'] case final String name) name,
     ]..sort();
   }
+
+  /// Firebase mengirim email reset ke alamat akun. Untuk NIM atau username,
+  /// alamat email dicari dulu di koleksi `login_ids`.
+  @override
+  Future<void> resetPassword(String identifier) => _connected(() async {
+    final normalized = identifier.trim().toLowerCase();
+    final email = normalized.contains('@')
+        ? normalized
+        : await _emailForLoginId(normalized);
+    try {
+      await _auth.sendPasswordReset(email);
+    } on AuthBackendException catch (error) {
+      throw _describe(error, byEmail: true);
+    }
+  });
+
+  @override
+  Stream<List<UserAccount>> watchUsers() => _cloud
+      .watch(usersCollection)
+      .map(
+        (documents) => [
+          for (final document in documents)
+            if (document['id'] case final String id)
+              ?UserAccount.tryFromJson(id, document),
+        ]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase())),
+      );
+
+  /// Akun Firebase dibuat tanpa mengeluarkan admin, lalu profil guru
+  /// disimpan di koleksi `users`. Aturan keamanan hanya mengizinkan admin.
+  @override
+  Future<void> createTeacher({
+    required String name,
+    required String email,
+    required String password,
+  }) => _connected(() async {
+    final normalized = email.trim().toLowerCase();
+    final String userId;
+    try {
+      userId = await _auth.createOtherUser(normalized, password);
+    } on AuthBackendException catch (error) {
+      throw _describe(error, byEmail: true);
+    }
+    final teacher = UserAccount(
+      id: userId,
+      name: name.trim(),
+      role: UserRole.teacher,
+      email: normalized,
+    );
+    await _cloud.set(usersCollection, userId, teacher.toJson());
+  });
+
+  @override
+  Future<void> setActive(UserAccount account, bool active) =>
+      _connected(() async {
+        final userId = account.id;
+        if (userId == null) return;
+        // Hanya kolom status yang diubah; aturan keamanan memeriksanya.
+        await _cloud.update(usersCollection, userId, {
+          'status': active ? 'active' : 'inactive',
+        });
+      });
 
   Future<UserAccount?> _profile(String userId) async {
     final json = await _cloud.get(usersCollection, userId);

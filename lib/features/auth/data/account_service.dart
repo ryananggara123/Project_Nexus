@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -16,6 +18,7 @@ class UserAccount {
     this.nim,
     this.username,
     this.details = const ProfileDetails(),
+    this.active = true,
   });
 
   /// ID pengguna di Firebase Authentication; `null` pada mode lokal.
@@ -29,15 +32,26 @@ class UserAccount {
   /// Bio, institusi, keahlian, minat, dan waktu luang yang diisi pengguna.
   final ProfileDetails details;
 
-  UserAccount withDetails(ProfileDetails details) => UserAccount(
-    id: id,
-    name: name,
-    role: role,
-    email: email,
-    nim: nim,
-    username: username,
-    details: details,
-  );
+  /// `false` bila akun dinonaktifkan admin sekolah (misalnya siswa lulus).
+  final bool active;
+
+  UserAccount withDetails(ProfileDetails details) =>
+      _copy(details: details, active: active);
+
+  UserAccount withActive(bool active) =>
+      _copy(details: details, active: active);
+
+  UserAccount _copy({required ProfileDetails details, required bool active}) =>
+      UserAccount(
+        id: id,
+        name: name,
+        role: role,
+        email: email,
+        nim: nim,
+        username: username,
+        details: details,
+        active: active,
+      );
 
   Map<String, dynamic> toJson() => {
     'fullName': name,
@@ -46,6 +60,7 @@ class UserAccount {
     'nim': nim,
     'username': username,
     'profile': details.toJson(),
+    'status': active ? 'active' : 'inactive',
   };
 
   /// Membaca profil dari server; `null` bila datanya tidak lengkap.
@@ -59,6 +74,7 @@ class UserAccount {
         nim: json['nim'] as String?,
         username: json['username'] as String?,
         details: ProfileDetails.fromJson(json['profile']),
+        active: json['status'] != 'inactive',
       );
     } on TypeError {
       return null;
@@ -79,6 +95,10 @@ typedef StudentRegistration = ({
 
 /// Kolom form yang menjadi penyebab kegagalan, agar pesan tampil di kolom itu.
 enum AccountField { identifier, password, nim, username, email }
+
+/// Pesan untuk akun yang dinonaktifkan admin sekolah.
+const inactiveMessage =
+    'Akun ini dinonaktifkan oleh admin sekolah. Hubungi admin bila ini keliru.';
 
 /// Kegagalan masuk atau mendaftar dengan pesan yang siap ditampilkan.
 class AccountException implements Exception {
@@ -110,8 +130,25 @@ abstract interface class AccountService {
   /// Menyimpan isi profil [account] dan mengembalikan akun yang diperbarui.
   Future<UserAccount> saveProfile(UserAccount account, ProfileDetails details);
 
-  /// Nama seluruh guru terdaftar, untuk pilihan guru pendamping.
+  /// Nama seluruh guru aktif, untuk pilihan guru pendamping.
   Future<List<String>> teacherNames();
+
+  /// Mengirim tautan pembuatan kata sandi baru ke email akun [identifier]
+  /// (email, NIM, atau username).
+  Future<void> resetPassword(String identifier);
+
+  /// Semua akun sekolah, untuk panel admin.
+  Stream<List<UserAccount>> watchUsers();
+
+  /// Admin membuatkan akun guru dengan kata sandi awal.
+  Future<void> createTeacher({
+    required String name,
+    required String email,
+    required String password,
+  });
+
+  /// Admin mengaktifkan atau menonaktifkan akun.
+  Future<void> setActive(UserAccount account, bool active);
 
   Future<void> signOut();
 }
@@ -165,11 +202,78 @@ class LocalAccountService implements AccountService {
     return account.withDetails(details);
   }
 
+  /// Guru yang dibuat admin pada mode lokal.
+  final List<UserAccount> _createdTeachers = [];
+  final Set<String> _inactiveEmails = {};
+  final _usersChanged = StreamController<void>.broadcast();
+
+  List<UserAccount> get _allUsers => [
+    for (final account in [
+      ...demoAccounts,
+      ..._createdTeachers,
+      for (final student in _accounts)
+        UserAccount(
+          name: student.fullName,
+          role: UserRole.student,
+          email: student.email,
+          nim: student.nim,
+          username: student.username,
+        ),
+    ])
+      account.withActive(
+        !_inactiveEmails.contains(account.email.toLowerCase()),
+      ),
+  ];
+
   @override
   Future<List<String>> teacherNames() async => [
-    for (final account in demoAccounts)
-      if (account.role == UserRole.teacher) account.name,
+    for (final account in _allUsers)
+      if (account.role == UserRole.teacher && account.active) account.name,
   ];
+
+  @override
+  Future<void> resetPassword(String identifier) async {
+    throw const AccountException(
+      'Atur ulang kata sandi hanya tersedia saat terhubung ke server.',
+    );
+  }
+
+  @override
+  Stream<List<UserAccount>> watchUsers() async* {
+    yield _allUsers;
+    await for (final _ in _usersChanged.stream) {
+      yield _allUsers;
+    }
+  }
+
+  @override
+  Future<void> createTeacher({
+    required String name,
+    required String email,
+    required String password,
+  }) async {
+    if (_allUsers.any((a) => a.email.toLowerCase() == email.toLowerCase())) {
+      throw const AccountException(
+        'Email sudah terdaftar.',
+        field: AccountField.email,
+      );
+    }
+    _createdTeachers.add(
+      UserAccount(
+        name: name.trim(),
+        role: UserRole.teacher,
+        email: email.trim().toLowerCase(),
+      ),
+    );
+    _usersChanged.add(null);
+  }
+
+  @override
+  Future<void> setActive(UserAccount account, bool active) async {
+    final email = account.email.toLowerCase();
+    active ? _inactiveEmails.remove(email) : _inactiveEmails.add(email);
+    _usersChanged.add(null);
+  }
 
   @override
   String get storageNote => 'Akun tersimpan di perangkat ini.';
@@ -207,14 +311,24 @@ class LocalAccountService implements AccountService {
     }
 
     final UserAccount account;
-    if (role == UserRole.teacher) {
+    if (role != UserRole.student) {
+      UserAccount? created;
+      for (final candidate in _createdTeachers) {
+        if (role == UserRole.teacher &&
+            candidate.email == normalized.toLowerCase()) {
+          created = candidate;
+        }
+      }
       final teacher =
+          created ??
           demo((a) => a.email.toLowerCase() == normalized.toLowerCase()) ??
           demo((_) => true);
       if (teacher == null) {
-        throw const AccountException(
-          'Akun guru tidak ditemukan. Akun guru dibuat oleh administrator '
-          'sekolah.',
+        throw AccountException(
+          role == UserRole.admin
+              ? 'Akun admin tidak ditemukan.'
+              : 'Akun guru tidak ditemukan. Akun guru dibuat oleh admin '
+                    'sekolah.',
           field: AccountField.identifier,
         );
       }
@@ -249,6 +363,9 @@ class LocalAccountService implements AccountService {
             nim: student.nim,
             username: student.username,
           );
+    }
+    if (_inactiveEmails.contains(account.email.toLowerCase())) {
+      throw const AccountException(inactiveMessage);
     }
     await _saveSession(account);
     return _withStoredProfile(account);

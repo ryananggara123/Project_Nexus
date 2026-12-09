@@ -23,7 +23,11 @@ class FirestoreCloudStore implements CloudStore {
     return query
         .snapshots(includeMetadataChanges: true)
         .where((snapshot) => !snapshot.metadata.isFromCache)
-        .map((snapshot) => [for (final doc in snapshot.docs) doc.data()]);
+        .map(
+          (snapshot) => [
+            for (final doc in snapshot.docs) {'id': doc.id, ...doc.data()},
+          ],
+        );
   }
 
   @override
@@ -35,6 +39,13 @@ class FirestoreCloudStore implements CloudStore {
   @override
   Future<void> set(String collection, String id, Map<String, dynamic> data) =>
       _firestore.collection(collection).doc(id).set(data);
+
+  @override
+  Future<void> update(
+    String collection,
+    String id,
+    Map<String, dynamic> data,
+  ) => _firestore.collection(collection).doc(id).update(data);
 
   @override
   Future<void> delete(String collection, String id) =>

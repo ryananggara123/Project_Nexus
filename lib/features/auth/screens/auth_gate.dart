@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../../core/cloud/cloud_store.dart';
 import '../../../core/storage/local_database.dart';
 import '../../../core/storage/seed_data.dart';
+import '../../admin/screens/admin_screen.dart';
 import '../../competitions/models/competition_store.dart';
 import '../../dashboard/models/profile_photo_store.dart';
 import '../../discussion/models/team_chat_store.dart';
@@ -178,6 +179,18 @@ class _AuthGateState extends State<AuthGate> {
     final account = _account;
     if (account == null) {
       return LoginScreen(accounts: _accounts, onSignedIn: _enter);
+    }
+
+    // Admin sekolah hanya mengelola akun, tanpa data proyek.
+    if (account.role == UserRole.admin) {
+      return ProfilePhotoScope(
+        store: _photoStore,
+        child: AdminScreen(
+          accounts: _accounts,
+          admin: account,
+          onLogout: _leave,
+        ),
+      );
     }
 
     final isTeacher = account.role == UserRole.teacher;

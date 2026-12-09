@@ -177,6 +177,7 @@ class ProjectWorkflowStore extends ChangeNotifier with CloudSync {
       UserRole.student => isMember(projectId, name),
       UserRole.teacher =>
         project.teacherName.toLowerCase() == name.trim().toLowerCase(),
+      UserRole.admin => false,
     };
   }
 

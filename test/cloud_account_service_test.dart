@@ -47,6 +47,7 @@ void main() {
       'username': 'RyanAnggara',
       // Siswa baru mulai dengan profil kosong yang diisinya sendiri.
       'profile': const ProfileDetails().toJson(),
+      'status': 'active',
     });
     // Kata sandi tidak pernah disimpan di Firestore.
     expect(users.single.values, isNot(contains('password123')));
