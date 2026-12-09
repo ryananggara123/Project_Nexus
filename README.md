@@ -40,6 +40,8 @@ Siswa yang ingin ikut lomba atau membuat proyek sering kesulitan menemukan rekan
 | Pusat notifikasi | Lonceng dengan lencana jumlah belum dibaca. Guru diberi tahu saat ada draf atau revisi baru; siswa saat proyeknya disetujui atau ditolak, ada pelamar baru, lamarannya diputuskan, atau mendapat tugas baru. Notifikasi yang tiba saat aplikasi terbuka muncul sebagai pesan singkat; di Android, notifikasi yang tiba saat aplikasi di latar belakang muncul di bilah notifikasi HP. |
 | Aturan keamanan | `firestore.rules` membatasi akses sesuai peran: hanya pengguna yang masuk yang dapat membaca data, siswa tidak dapat menyetujui proyek atau mengubah perannya, dan notifikasi hanya dapat dibaca penerimanya. |
 | Mode lokal | Bila Firebase tidak tersedia (misalnya Windows desktop), aplikasi tetap berjalan dengan akun dan data di database lokal. Kata sandi akun lokal disimpan sebagai hash SHA-256. |
+| Admin sekolah | Peran ketiga di halaman masuk. Admin membuat akun guru (dengan kata sandi awal) dan menonaktifkan atau mengaktifkan kembali akun siswa dan guru. Akun nonaktif tidak dapat masuk dan tidak dapat menulis data. Admin pertama dibuat sekali lewat skrip langsung di database; setelah itu jalur tersebut tertutup oleh aturan keamanan. |
+| Lupa kata sandi | Tautan di halaman masuk. Pengguna mengisi email, NIM, atau username, lalu Firebase mengirim tautan pembuatan kata sandi baru ke email akun (hanya untuk alamat email yang sungguhan). |
 | Data dari database | Aplikasi tidak memuat data karangan. Proyek, lomba, guru pendamping (akun berperan guru), dan profil semuanya dibaca dari Firestore; data contoh hanya ada di `test/fixtures/` untuk pengujian. |
 
 ## Tangkapan layar
@@ -157,7 +159,7 @@ flutter test      # 100 pengujian: All tests passed
 - Papan tugas satu proyek disimpan sebagai satu dokumen. Bila dua anggota mengubahnya pada saat yang sama, perubahan terakhir yang dipakai.
 - Pengguna dikenali lewat nama lengkap di data proyek, sehingga nama siswa sebaiknya unik.
 - Direktori Siswa hanya berisi siswa yang sudah membuka aplikasi versi terbaru.
-- Akun guru masih dibuat lewat konsol atau skrip Firebase karena belum ada peran admin sekolah.
+- Akun guru dibuat admin dari aplikasi; email reset kata sandi hanya sampai ke alamat email yang benar-benar ada.
 - Pesan diskusi tim hanya dapat dikirim anggota tim, tetapi dapat dibaca semua pengguna yang masuk (sama seperti papan tugas Workspace). Pesan baru belum memunculkan notifikasi.
 - Ajakan bergabung yang sudah dikirim dicatat di perangkat pengirim, sehingga dari perangkat lain ajakan yang sama dapat terkirim lagi.
 - Prototipe ini belum ditujukan untuk menyimpan data siswa yang sensitif.
@@ -172,6 +174,7 @@ flutter test      # 100 pengujian: All tests passed
 | 5–6 | Uji di HP Android, foto profil, desain ulang tampilan, keahlian non-IT, Papan Info Lomba, hasil lomba dan Hall of Fame, sertifikat PDF, Direktori Bakat, Misi Pemula dan level, serta diskusi tim | Selesai |
 | 7 | Penyesuaian kesan formal: poin, level, dan lencana dihapus; Misi Pemula menjadi Langkah memulai; lencana profil menjadi Riwayat Prestasi; Hall of Fame menjadi Prestasi Siswa; Direktori Bakat menjadi Direktori Siswa; bahasa notifikasi dan warna emas dibuat lebih formal | Selesai |
 | 8 | Semua data dibaca dari database: data contoh dipindahkan ke pengujian, guru pendamping diambil dari akun guru, profil disimpan di akun, tab Katalog prestasi dan proyek fiktif di Firestore dihapus | Selesai |
+| 9 | Peran Admin sekolah (membuat akun guru, menonaktifkan akun) dan fitur Lupa kata sandi, dengan aturan keamanan yang membatasi admin hanya mengubah status akun | Selesai |
 
 ## Rencana menuju UAS
 

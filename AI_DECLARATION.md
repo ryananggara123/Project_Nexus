@@ -46,6 +46,7 @@ Kode program Dart pada folder `lib/` dan `test/` dihasilkan oleh agen AI berdasa
 | Keahlian umum (`skill_picker.dart`) | Claude | Mengoreksi asumsi bahwa aplikasi hanya untuk lomba IT: aplikasi untuk mencari anggota lomba dan proyek apa pun, sehingga keahlian harus bisa diisi sendiri oleh siswa. |
 | Info Lomba, Hall of Fame, sertifikat (`lib/features/competitions/`) | Claude | Meminta AI menganalisis aplikasi sebagai pengulas, lalu memilih prioritas 1 dan 2 dari hasil analisis agar aplikasi menambah minat siswa ikut lomba, bukan sekadar mencari anggota. |
 | Direktori Siswa, Langkah memulai, diskusi tim (`lib/features/talent/`, `getting_started/`, `discussion/`) | Claude | Meminta sisa saran dari analisis tersebut dikerjakan seluruhnya; kemudian menilai hasilnya terlalu mirip game dan meminta aplikasi dibuat formal tetapi tetap ramah pengguna, serta memilih nama "Prestasi Siswa" dan "Direktori Siswa". |
+| Admin sekolah dan lupa kata sandi (`lib/features/admin/`, `account_service.dart`, `firestore.rules`) | Claude | Meminta pengembangan agar aplikasi siap diterapkan guru di sekolah; memutuskan bahwa admin yang membuatkan akun guru, siswa langsung aktif setelah mendaftar, dan admin pertama dibuat lewat skrip di database, bukan di kode. |
 | Pengujian (`test/`) | Copilot dan Claude | Menjalankan pengujian dan memeriksa hasilnya sebelum perubahan di-commit. |
 | Riwayat commit | Agen AI atas perintah saya | Meminta commit dibuat bertahap dan terpisah per fitur, serta meminta agar tidak melakukan push tanpa izin. |
 
