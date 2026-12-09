@@ -22,6 +22,9 @@ abstract interface class AuthBackend {
   /// Mengirim email berisi tautan untuk membuat kata sandi baru.
   Future<void> sendPasswordReset(String email);
 
+  /// Menghapus akun yang sedang masuk, misalnya pendaftaran yang dibatalkan.
+  Future<void> deleteCurrentUser();
+
   Future<void> signOut();
 }
 
@@ -130,6 +133,16 @@ class CloudAccountService implements AccountService {
         throw _describe(error, byEmail: true);
       }
 
+      // Daftar akun baru dapat dibaca setelah masuk. Bila nama sudah
+      // dipakai, akun yang baru dibuat dihapus lagi.
+      if (nameTaken(registration.fullName, await _registeredNames())) {
+        await _auth.deleteCurrentUser();
+        throw const AccountException(
+          duplicateNameMessage,
+          field: AccountField.name,
+        );
+      }
+
       final account = UserAccount(
         id: userId,
         name: registration.fullName.trim(),
@@ -168,12 +181,11 @@ class CloudAccountService implements AccountService {
   /// Guru diambil dari akun berperan guru yang masih aktif.
   @override
   Future<List<String>> teacherNames() async {
-    final documents = await _cloud
-        .watch(usersCollection, field: 'role', isEqualTo: UserRole.teacher.name)
-        .first;
+    final documents = await _cloud.getAll(usersCollection);
     return [
       for (final document in documents)
-        if (document['status'] != 'inactive')
+        if (document['role'] == UserRole.teacher.name &&
+            document['status'] != 'inactive')
           if (document['fullName'] case final String name) name,
     ]..sort();
   }
@@ -213,6 +225,12 @@ class CloudAccountService implements AccountService {
     required String password,
   }) => _connected(() async {
     final normalized = email.trim().toLowerCase();
+    if (nameTaken(name, await _registeredNames())) {
+      throw const AccountException(
+        duplicateNameMessage,
+        field: AccountField.name,
+      );
+    }
     final String userId;
     try {
       userId = await _auth.createOtherUser(normalized, password);
@@ -238,6 +256,11 @@ class CloudAccountService implements AccountService {
           'status': active ? 'active' : 'inactive',
         });
       });
+
+  Future<List<String>> _registeredNames() async => [
+    for (final document in await _cloud.getAll(usersCollection))
+      if (document['fullName'] case final String name) name,
+  ];
 
   Future<UserAccount?> _profile(String userId) async {
     final json = await _cloud.get(usersCollection, userId);

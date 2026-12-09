@@ -19,6 +19,10 @@ abstract interface class CloudStore {
 
   Future<Map<String, dynamic>?> get(String collection, String id);
 
+  /// Membaca seluruh dokumen [collection] satu kali, masing-masing dengan
+  /// kolom `id` seperti pada [watch].
+  Future<List<Map<String, dynamic>>> getAll(String collection);
+
   Future<void> set(String collection, String id, Map<String, dynamic> data);
 
   /// Mengubah sebagian kolom dokumen yang sudah ada; kolom lain tetap.
@@ -75,6 +79,14 @@ class MemoryCloudStore implements CloudStore {
     final document = _documents(collection)[id];
     return document == null ? null : _copy(document);
   }
+
+  @override
+  Future<List<Map<String, dynamic>>> getAll(String collection) async => [
+    for (final MapEntry(key: id, value: document) in _documents(
+      collection,
+    ).entries)
+      {'id': id, ..._copy(document)},
+  ];
 
   @override
   Future<void> set(

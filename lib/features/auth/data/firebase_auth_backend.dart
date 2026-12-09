@@ -63,6 +63,9 @@ class FirebaseAuthBackend implements AuthBackend {
       _run(() => _auth.sendPasswordResetEmail(email: email));
 
   @override
+  Future<void> deleteCurrentUser() async => _auth.currentUser?.delete();
+
+  @override
   Future<void> signOut() => _auth.signOut();
 
   static Future<T> _run<T>(Future<T> Function() action) async {

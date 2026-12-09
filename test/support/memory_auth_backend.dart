@@ -33,6 +33,13 @@ class MemoryAuthBackend implements AuthBackend {
   @override
   Future<void> signOut() async => _currentUserId = null;
 
+  @override
+  Future<void> deleteCurrentUser() async {
+    final uid = _currentUserId;
+    _users.removeWhere((_, user) => user.uid == uid);
+    _currentUserId = null;
+  }
+
   /// Email yang diminta untuk reset kata sandi.
   final List<String> resetRequests = [];
 

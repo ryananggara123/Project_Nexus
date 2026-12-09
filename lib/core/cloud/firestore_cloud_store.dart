@@ -37,6 +37,14 @@ class FirestoreCloudStore implements CloudStore {
   }
 
   @override
+  Future<List<Map<String, dynamic>>> getAll(String collection) async {
+    final snapshot = await _firestore.collection(collection).get();
+    return [
+      for (final doc in snapshot.docs) {'id': doc.id, ...doc.data()},
+    ];
+  }
+
+  @override
   Future<void> set(String collection, String id, Map<String, dynamic> data) =>
       _firestore.collection(collection).doc(id).set(data);
 

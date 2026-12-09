@@ -76,6 +76,8 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                             const FieldLabel('Nama lengkap'),
                             TextFormField(
                               key: const Key('registration_name'),
+                              onChanged: (_) =>
+                                  _serverErrors.remove(AccountField.name),
                               controller: _nameController,
                               textCapitalization: TextCapitalization.words,
                               textInputAction: TextInputAction.next,
@@ -85,7 +87,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                               validator: (value) =>
                                   value == null || value.trim().isEmpty
                                   ? 'Nama lengkap wajib diisi.'
-                                  : null,
+                                  : _serverErrors[AccountField.name],
                             ),
                             const SizedBox(height: 18),
                             const FieldLabel('NIM'),

@@ -94,7 +94,22 @@ typedef StudentRegistration = ({
 });
 
 /// Kolom form yang menjadi penyebab kegagalan, agar pesan tampil di kolom itu.
-enum AccountField { identifier, password, nim, username, email }
+enum AccountField { identifier, password, name, nim, username, email }
+
+/// Pesan bila nama lengkap sudah dipakai akun lain. Nama dipakai untuk
+/// mengenali pemilik proyek dan lamaran, jadi harus unik.
+const duplicateNameMessage =
+    'Nama ini sudah terdaftar. Tambahkan nama belakang atau inisial agar '
+    'berbeda.';
+
+/// Apakah [name] sama dengan salah satu [names], tanpa membedakan huruf
+/// besar dan spasi berlebih.
+bool nameTaken(String name, Iterable<String> names) {
+  String normalize(String value) =>
+      value.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+  final wanted = normalize(name);
+  return names.any((other) => normalize(other) == wanted);
+}
 
 /// Pesan untuk akun yang dinonaktifkan admin sekolah.
 const inactiveMessage =
@@ -225,6 +240,13 @@ class LocalAccountService implements AccountService {
       ),
   ];
 
+  /// Nama akun yang benar-benar terdaftar di perangkat ini. Akun demo
+  /// pengujian tidak dihitung.
+  Iterable<String> get _registeredNames => [
+    ..._createdTeachers.map((account) => account.name),
+    ..._accounts.map((account) => account.fullName),
+  ];
+
   @override
   Future<List<String>> teacherNames() async => [
     for (final account in _allUsers)
@@ -252,6 +274,12 @@ class LocalAccountService implements AccountService {
     required String email,
     required String password,
   }) async {
+    if (nameTaken(name, _registeredNames)) {
+      throw const AccountException(
+        duplicateNameMessage,
+        field: AccountField.name,
+      );
+    }
     if (_allUsers.any((a) => a.email.toLowerCase() == email.toLowerCase())) {
       throw const AccountException(
         'Email sudah terdaftar.',
@@ -376,6 +404,12 @@ class LocalAccountService implements AccountService {
     bool taken(bool Function(StudentDemoAccount account) test) =>
         _accounts.any(test);
 
+    if (nameTaken(registration.fullName, _registeredNames)) {
+      throw const AccountException(
+        duplicateNameMessage,
+        field: AccountField.name,
+      );
+    }
     if (taken((account) => account.nim == registration.nim)) {
       throw const AccountException(
         'NIM sudah terdaftar.',

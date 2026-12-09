@@ -62,6 +62,32 @@ void main() {
       expect(again.details.weeklyHours, 5);
     });
 
+    test('a second account with the same name is refused', () async {
+      Future<void> register(String name, String email, String nim) =>
+          accounts.register((
+            fullName: name,
+            nim: nim,
+            username: 'u$nim',
+            email: email,
+            password: 'password123',
+          ));
+
+      await expectLater(
+        register('  aulia   RAHMA ', 'aulia2@school.id', '2413025002'),
+        throwsA(
+          isA<AccountException>()
+              .having((e) => e.field, 'field', AccountField.name)
+              .having((e) => e.message, 'message', duplicateNameMessage),
+        ),
+      );
+      // Akun yang sempat dibuat dihapus lagi, jadi email tetap dapat dipakai.
+      await register('Aulia Rahmawati', 'aulia2@school.id', '2413025002');
+      expect(
+        cloud.documents(CloudAccountService.usersCollection),
+        hasLength(2),
+      );
+    });
+
     test('teachers come from accounts with the teacher role', () async {
       await cloud.set(CloudAccountService.usersCollection, 'uid-guru-2', {
         'fullName': 'Siti Rahmawati',
