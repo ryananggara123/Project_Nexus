@@ -25,6 +25,17 @@ enum CompetitionResult {
       this == champion1 || this == champion2 || this == champion3;
 }
 
+/// Status hasil lomba: diajukan ketua, lalu diverifikasi guru pendamping.
+enum ResultStatus {
+  pending('Menunggu verifikasi guru'),
+  verified('Terverifikasi'),
+  rejected('Perlu diperbaiki');
+
+  const ResultStatus(this.label);
+
+  final String label;
+}
+
 class ProjectListing {
   const ProjectListing({
     required this.id,
@@ -44,6 +55,9 @@ class ProjectListing {
     this.result,
     this.resultNote,
     this.resultAt,
+    this.resultStatus,
+    this.resultProofId,
+    this.resultReviewNote,
   });
 
   final String id;
@@ -67,6 +81,19 @@ class ProjectListing {
   final String? resultNote;
   final DateTime? resultAt;
 
+  /// Status verifikasi hasil oleh guru pendamping; `null` bila belum ada hasil.
+  final ResultStatus? resultStatus;
+
+  /// ID foto sertifikat resmi yang diunggah ketua sebagai bukti.
+  final String? resultProofId;
+
+  /// Catatan guru saat menolak hasil.
+  final String? resultReviewNote;
+
+  /// Hasil yang sudah diverifikasi guru dan boleh tampil sebagai prestasi.
+  bool get hasVerifiedResult =>
+      result != null && resultStatus == ResultStatus.verified;
+
   ProjectListing copyWith({
     String? title,
     String? description,
@@ -80,6 +107,10 @@ class ProjectListing {
     CompetitionResult? result,
     String? resultNote,
     DateTime? resultAt,
+    ResultStatus? resultStatus,
+    String? resultProofId,
+    String? resultReviewNote,
+    bool clearResultReviewNote = false,
   }) {
     return ProjectListing(
       id: id,
@@ -99,6 +130,11 @@ class ProjectListing {
       result: result ?? this.result,
       resultNote: resultNote ?? this.resultNote,
       resultAt: resultAt ?? this.resultAt,
+      resultStatus: resultStatus ?? this.resultStatus,
+      resultProofId: resultProofId ?? this.resultProofId,
+      resultReviewNote: clearResultReviewNote
+          ? null
+          : resultReviewNote ?? this.resultReviewNote,
     );
   }
 
@@ -120,6 +156,9 @@ class ProjectListing {
     'result': result?.name,
     'resultNote': resultNote,
     'resultAt': resultAt?.millisecondsSinceEpoch,
+    'resultStatus': resultStatus?.name,
+    'resultProofId': resultProofId,
+    'resultReviewNote': resultReviewNote,
   };
 
   /// Membaca proyek dari database; `null` bila datanya tidak lengkap atau rusak.
@@ -151,6 +190,14 @@ class ProjectListing {
           final int millis => DateTime.fromMillisecondsSinceEpoch(millis),
           _ => null,
         },
+        // Hasil lama yang dicatat sebelum ada verifikasi dianggap menunggu.
+        resultStatus: switch (json['resultStatus']) {
+          final String name => ResultStatus.values.byName(name),
+          _ when json['result'] != null => ResultStatus.pending,
+          _ => null,
+        },
+        resultProofId: json['resultProofId'] as String?,
+        resultReviewNote: json['resultReviewNote'] as String?,
       );
     } on TypeError {
       return null;

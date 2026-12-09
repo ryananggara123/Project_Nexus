@@ -314,14 +314,17 @@ class ProjectWorkflowStore extends ChangeNotifier with CloudSync {
     return WorkflowActionResult.success;
   }
 
-  /// Ketua mencatat hasil lomba proyek yang sudah disetujui. Seluruh
-  /// anggota dan guru pendamping diberi tahu.
+  /// Ketua mengajukan hasil lomba proyek yang sudah disetujui, beserta ID
+  /// foto sertifikat resmi sebagai bukti. Hasil baru tampil sebagai prestasi
+  /// setelah diverifikasi guru pendamping, jadi hanya guru yang diberi tahu.
+  /// Hasil yang sudah terverifikasi tidak dapat diubah lagi oleh siswa.
   WorkflowActionResult recordResult({
     required String projectId,
     required String leaderName,
     required UserRole role,
     required CompetitionResult result,
     String? note,
+    String? proofId,
   }) {
     if (role != UserRole.student) return WorkflowActionResult.notAuthorized;
     final index = _projectIndex(projectId);
@@ -333,29 +336,85 @@ class ProjectWorkflowStore extends ChangeNotifier with CloudSync {
     if (project.statusAcc != 'approved') {
       return WorkflowActionResult.projectNotApproved;
     }
-    final trimmedNote = note?.trim() ?? '';
+    if (project.resultStatus == ResultStatus.verified) {
+      return WorkflowActionResult.invalidTransition;
+    }
     final updated = _projects[index] = project.copyWith(
       result: result,
-      resultNote: trimmedNote,
+      resultNote: note?.trim() ?? '',
       resultAt: DateTime.now(),
+      resultStatus: ResultStatus.pending,
+      resultProofId: proofId,
+      clearResultReviewNote: true,
     );
     _commit(project: updated);
-    final achievement = result.isWinner || result == CompetitionResult.honorable
-        ? 'meraih ${result.label}'
-        : 'tercatat sebagai ${result.label}';
-    final message =
-        'Tim “${updated.title}” $achievement pada ${updated.event}. '
-        'Sertifikat dapat diunduh di menu Lomba › Prestasi Siswa.';
-    for (final recipient in {
-      ...acceptedMembers(projectId),
-      updated.teacherName,
-    }) {
+    notifications?.send(
+      recipient: updated.teacherName,
+      sender: leaderName,
+      type: NotificationType.resultSubmitted,
+      title: 'Hasil lomba menunggu verifikasi',
+      body:
+          '$leaderName mengajukan hasil “${result.label}” untuk tim '
+          '“${updated.title}”. Periksa bukti sertifikatnya di Beranda.',
+      projectId: projectId,
+    );
+    return WorkflowActionResult.success;
+  }
+
+  /// Guru pendamping memverifikasi atau menolak hasil lomba yang diajukan.
+  /// Bila disetujui, seluruh anggota tim diberi tahu dan hasil tampil di
+  /// Prestasi Siswa; bila ditolak, ketua diberi tahu beserta catatannya.
+  WorkflowActionResult verifyResult({
+    required String projectId,
+    required String teacherName,
+    required UserRole role,
+    required bool approve,
+    String? note,
+  }) {
+    if (role != UserRole.teacher) return WorkflowActionResult.notAuthorized;
+    final index = _projectIndex(projectId);
+    if (index == -1) return WorkflowActionResult.projectNotFound;
+    final project = _projects[index];
+    if (project.teacherName.toLowerCase() != teacherName.trim().toLowerCase()) {
+      return WorkflowActionResult.notAssignedTeacher;
+    }
+    final result = project.result;
+    if (result == null || project.resultStatus != ResultStatus.pending) {
+      return WorkflowActionResult.invalidTransition;
+    }
+    final reviewNote = note?.trim() ?? '';
+    final updated = _projects[index] = project.copyWith(
+      resultStatus: approve ? ResultStatus.verified : ResultStatus.rejected,
+      resultReviewNote: approve ? null : reviewNote,
+      clearResultReviewNote: approve,
+    );
+    _commit(project: updated);
+    if (approve) {
+      final achievement =
+          result.isWinner || result == CompetitionResult.honorable
+          ? 'meraih ${result.label}'
+          : 'tercatat sebagai ${result.label}';
+      for (final recipient in acceptedMembers(projectId)) {
+        notifications?.send(
+          recipient: recipient,
+          sender: teacherName,
+          type: NotificationType.resultRecorded,
+          title: 'Hasil lomba terverifikasi',
+          body:
+              'Tim “${updated.title}” $achievement pada ${updated.event}. '
+              'Sertifikat dapat diunduh di menu Lomba › Prestasi Siswa.',
+          projectId: projectId,
+        );
+      }
+    } else {
       notifications?.send(
-        recipient: recipient,
-        sender: leaderName,
-        type: NotificationType.resultRecorded,
-        title: 'Hasil lomba dicatat',
-        body: message,
+        recipient: updated.leader,
+        sender: teacherName,
+        type: NotificationType.resultRejected,
+        title: 'Hasil lomba perlu diperbaiki',
+        body: reviewNote.isEmpty
+            ? 'Periksa kembali hasil dan bukti sertifikat “${updated.title}”.'
+            : reviewNote,
         projectId: projectId,
       );
     }

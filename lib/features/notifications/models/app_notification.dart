@@ -11,7 +11,9 @@ enum NotificationType {
   applicationRejected(Icons.person_off_outlined, ProjectNexusColors.muted),
   taskAssigned(Icons.assignment_ind_rounded, ProjectNexusColors.teal),
   resultRecorded(Icons.workspace_premium_rounded, ProjectNexusColors.tealDark),
-  teamInvite(Icons.group_add_rounded, ProjectNexusColors.teal);
+  teamInvite(Icons.group_add_rounded, ProjectNexusColors.teal),
+  resultSubmitted(Icons.fact_check_outlined, ProjectNexusColors.warning),
+  resultRejected(Icons.edit_note_rounded, ProjectNexusColors.error);
 
   const NotificationType(this.icon, this.color);
 
