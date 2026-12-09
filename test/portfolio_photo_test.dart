@@ -10,6 +10,8 @@ import 'package:project_nexus/core/storage/local_database.dart';
 import 'package:project_nexus/features/auth/screens/auth_gate.dart';
 import 'package:project_nexus/main.dart';
 
+import 'fixtures/sample_data.dart';
+
 /// Gambar PNG 1×1 piksel yang valid.
 final _png = base64Decode(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
@@ -118,7 +120,9 @@ void _useTallPhone(WidgetTester tester) {
 }
 
 Future<void> _openPortfolio(WidgetTester tester, LocalDatabase database) async {
-  await tester.pumpWidget(ProjectNexusApp(database: database));
+  await tester.pumpWidget(
+    ProjectNexusApp(seed: sampleSeed, database: database),
+  );
   await tester.pump(AuthGate.splashDuration);
   await tester.pumpAndSettle();
   await tester.enterText(

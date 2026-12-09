@@ -3,7 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:project_nexus/core/cloud/cloud_store.dart';
 import 'package:project_nexus/core/storage/local_database.dart';
 import 'package:project_nexus/features/auth/models/user_role.dart';
-import 'package:project_nexus/features/dashboard/data/dashboard_sample_data.dart';
+
+import 'fixtures/sample_data.dart';
+
 import 'package:project_nexus/features/dashboard/models/dashboard_models.dart';
 import 'package:project_nexus/features/dashboard/models/project_application.dart';
 import 'package:project_nexus/features/dashboard/models/project_workflow_store.dart';
@@ -46,7 +48,10 @@ void main() {
   group('ProjectWorkflowStore sync', () {
     late MemoryCloudStore cloud;
 
-    setUp(() => cloud = MemoryCloudStore());
+    setUp(() async {
+      cloud = MemoryCloudStore();
+      await seedServer(cloud);
+    });
 
     // Aturan keamanan Workspace mencari lamaran anggota lewat format ID ini.
     test('sample application IDs follow the shared ID format', () {
@@ -61,27 +66,33 @@ void main() {
       }
     });
 
-    test('first device uploads its data to an empty server', () async {
+    test('the server is the source of data, not the device', () async {
+      // Perangkat tanpa data awal memuat seluruh data dari server.
       final device = ProjectWorkflowStore()..startSync(cloud);
       await _sync();
+      expect(device.projects, hasLength(sampleProjects.length));
+      expect(device.applications, hasLength(sampleApplications.length));
 
-      expect(
-        cloud.documents(ProjectWorkflowStore.projectsCollection),
-        hasLength(dashboardProjects.length),
-      );
-      expect(
-        cloud.documents(ProjectWorkflowStore.applicationsCollection),
-        hasLength(sampleApplications.length),
-      );
+      // Data yang hanya ada di perangkat tidak diunggah ke server kosong,
+      // dan dibuang karena tidak ada di server.
+      final empty = MemoryCloudStore();
+      final stale = ProjectWorkflowStore(seed: sampleSeed)..startSync(empty);
+      await _sync();
+      expect(empty.documents(ProjectWorkflowStore.projectsCollection), isEmpty);
+      expect(stale.projects, isEmpty);
       device.dispose();
+      stale.dispose();
     });
 
     test('a draft and its review travel between devices', () async {
-      final studentDevice = ProjectWorkflowStore()..startSync(cloud);
+      final studentDevice = ProjectWorkflowStore(seed: sampleSeed)
+        ..startSync(cloud);
       await _sync();
       final teacherDatabase = LocalDatabase(MemoryKeyValueStore());
-      final teacherDevice = ProjectWorkflowStore(database: teacherDatabase)
-        ..startSync(cloud);
+      final teacherDevice = ProjectWorkflowStore(
+        seed: sampleSeed,
+        database: teacherDatabase,
+      )..startSync(cloud);
       await _sync();
 
       studentDevice.submit(
@@ -125,9 +136,9 @@ void main() {
     });
 
     test('an application from two devices stays one document', () async {
-      final first = ProjectWorkflowStore()..startSync(cloud);
+      final first = ProjectWorkflowStore(seed: sampleSeed)..startSync(cloud);
       await _sync();
-      final second = ProjectWorkflowStore()..startSync(cloud);
+      final second = ProjectWorkflowStore(seed: sampleSeed)..startSync(cloud);
       await _sync();
 
       for (final device in [first, second]) {
@@ -178,9 +189,9 @@ void main() {
     });
 
     test('updates stop after the device stops syncing', () async {
-      final first = ProjectWorkflowStore()..startSync(cloud);
+      final first = ProjectWorkflowStore(seed: sampleSeed)..startSync(cloud);
       await _sync();
-      final second = ProjectWorkflowStore()..startSync(cloud);
+      final second = ProjectWorkflowStore(seed: sampleSeed)..startSync(cloud);
       await _sync();
 
       second.stopSync();
@@ -207,9 +218,10 @@ void main() {
   group('TeamWorkStore sync', () {
     test('workspace tasks are shared by team members', () async {
       final cloud = MemoryCloudStore();
-      final leader = TeamWorkStore()..startSync(cloud);
+      await seedServer(cloud);
+      final leader = TeamWorkStore(seed: sampleSeed)..startSync(cloud);
       await _sync();
-      final member = TeamWorkStore()..startSync(cloud);
+      final member = TeamWorkStore(seed: sampleSeed)..startSync(cloud);
       await _sync();
 
       const task = WorkspaceTask(

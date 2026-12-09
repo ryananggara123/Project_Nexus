@@ -55,6 +55,7 @@ class LocalDatabase {
   static const studentAccountsKey = 'student_accounts';
   static const notificationsKey = 'notifications';
   static const competitionsKey = 'competitions';
+  static const profilesKey = 'profiles';
   static const talentProfilesKey = 'talent_profiles';
   static const sentInvitesKey = 'sent_invites';
   static const teamMessagesKey = 'team_messages';

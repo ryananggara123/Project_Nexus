@@ -14,6 +14,9 @@ import 'package:project_nexus/features/dashboard/models/project_application.dart
 import 'package:project_nexus/features/dashboard/models/project_workflow_store.dart';
 import 'package:project_nexus/features/dashboard/screens/dashboard_screen.dart';
 import 'package:project_nexus/features/notifications/models/notification_store.dart';
+import 'package:project_nexus/features/dashboard/models/team_work_store.dart';
+
+import 'fixtures/sample_data.dart';
 
 final _lomba = Competition(
   id: 'lomba-baru',
@@ -29,14 +32,15 @@ final _lomba = Competition(
 void main() {
   group('CompetitionStore', () {
     test('competitions are sorted by the nearest deadline', () {
-      final deadlines = CompetitionStore().competitions.map((c) => c.deadline);
+      final deadlines = CompetitionStore(seed: sampleSeed).competitions
+          .map((c) => c.deadline);
       expect(deadlines.toList(), [...deadlines]..sort());
     });
 
     test('a competition posted by a teacher reaches students', () async {
       final cloud = MemoryCloudStore();
-      final teacher = CompetitionStore()..startSync(cloud);
-      final student = CompetitionStore()..startSync(cloud);
+      final teacher = CompetitionStore(seed: sampleSeed)..startSync(cloud);
+      final student = CompetitionStore(seed: sampleSeed)..startSync(cloud);
       addTearDown(teacher.dispose);
       addTearDown(student.dispose);
       await pumpEventQueue();
@@ -66,7 +70,10 @@ void main() {
 
     setUp(() {
       notifications = NotificationStore();
-      store = ProjectWorkflowStore(notifications: notifications);
+      store = ProjectWorkflowStore(
+        seed: sampleSeed,
+        notifications: notifications,
+      );
     });
 
     test('only the leader of an approved project can record a result', () {
@@ -120,7 +127,7 @@ void main() {
     });
 
     test('results survive conversion to JSON', () {
-      final project = dashboardProjectsWithResult();
+      final project = sampleProjectsWithResult();
       final restored = ProjectListing.tryFromJson(project.toJson())!;
       expect(restored.result, CompetitionResult.finalist);
       expect(restored.competitionId, 'sample-fls2n-tari');
@@ -131,7 +138,7 @@ void main() {
     TestWidgetsFlutterBinding.ensureInitialized();
     final bytes = await buildCertificate(
       memberName: 'Ryan Anggara Deki',
-      project: dashboardProjectsWithResult(),
+      project: sampleProjectsWithResult(),
       eventName: 'FLS2N Tari Kreasi',
     );
     expect(String.fromCharCodes(bytes.take(4)), '%PDF');
@@ -145,12 +152,16 @@ void main() {
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 2.0;
       addTearDown(tester.view.reset);
-      final store = ProjectWorkflowStore();
+      final store = ProjectWorkflowStore(seed: sampleSeed);
       await tester.pumpWidget(
         MaterialApp(
           home: DashboardScreen(
             role: UserRole.student,
             studentName: 'Ryan Anggara Deki',
+            profileDetails: ryanProfile,
+            teachers: sampleTeachers,
+            teamStore: TeamWorkStore(seed: sampleSeed),
+            competitionStore: CompetitionStore(seed: sampleSeed),
             onLogout: () {},
             projectStore: store,
           ),
@@ -212,7 +223,7 @@ void main() {
   });
 }
 
-ProjectListing dashboardProjectsWithResult() => const ProjectListing(
+ProjectListing sampleProjectsWithResult() => const ProjectListing(
   id: 'project-tari',
   title: 'Tari Kreasi Nusantara',
   leader: 'Ryan Anggara Deki',

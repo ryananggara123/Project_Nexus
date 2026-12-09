@@ -7,6 +7,8 @@ import 'package:project_nexus/features/dashboard/models/project_application.dart
 import 'package:project_nexus/features/dashboard/models/project_workflow_store.dart';
 import 'package:project_nexus/features/dashboard/models/portfolio_item.dart';
 
+import 'fixtures/sample_data.dart';
+
 void main() {
   test('recognizes completed contributions without ranking team members', () {
     const tasks = [
@@ -58,7 +60,7 @@ void main() {
   late ProjectWorkflowStore store;
 
   setUp(() {
-    store = ProjectWorkflowStore();
+    store = ProjectWorkflowStore(seed: sampleSeed);
   });
 
   tearDown(() {

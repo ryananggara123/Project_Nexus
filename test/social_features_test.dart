@@ -13,6 +13,10 @@ import 'package:project_nexus/features/notifications/models/app_notification.dar
 import 'package:project_nexus/features/notifications/models/notification_store.dart';
 import 'package:project_nexus/features/talent/models/talent_profile.dart';
 import 'package:project_nexus/features/talent/models/talent_store.dart';
+import 'package:project_nexus/features/dashboard/models/team_work_store.dart';
+import 'package:project_nexus/features/competitions/models/competition_store.dart';
+
+import 'fixtures/sample_data.dart';
 
 const _tari = ProjectListing(
   id: 'project-tari',
@@ -29,7 +33,7 @@ const _tari = ProjectListing(
 void main() {
   group('Direktori Siswa', () {
     test('lists other students, best skill match first', () {
-      final store = TalentStore();
+      final store = TalentStore(seed: sampleSeed);
       final directory = store.directoryFor(
         'Siti Aminah',
         neededSkills: const ['tari', 'Riset'],
@@ -44,8 +48,8 @@ void main() {
 
     test('a published profile reaches other devices', () async {
       final cloud = MemoryCloudStore();
-      final ryan = TalentStore()..startSync(cloud);
-      final budi = TalentStore()..startSync(cloud);
+      final ryan = TalentStore(seed: sampleSeed)..startSync(cloud);
+      final budi = TalentStore(seed: sampleSeed)..startSync(cloud);
       addTearDown(ryan.dispose);
       addTearDown(budi.dispose);
       await pumpEventQueue();
@@ -68,7 +72,8 @@ void main() {
     });
 
     test('invites are remembered per project and student', () {
-      final store = TalentStore()..markInvited('p1', 'Nadia Putri');
+      final store = TalentStore(seed: sampleSeed)
+        ..markInvited('p1', 'Nadia Putri');
       expect(store.wasInvited('p1', 'nadia putri'), isTrue);
       expect(store.wasInvited('p2', 'Nadia Putri'), isFalse);
       expect(store.invitesSent, 1);
@@ -149,8 +154,11 @@ void main() {
       tester.view.devicePixelRatio = 2.0;
       addTearDown(tester.view.reset);
       final notifications = NotificationStore();
-      final talents = TalentStore();
-      final store = ProjectWorkflowStore(notifications: notifications);
+      final talents = TalentStore(seed: sampleSeed);
+      final store = ProjectWorkflowStore(
+        seed: sampleSeed,
+        notifications: notifications,
+      );
       store.submit(
         _tari,
         submitterName: 'Ryan Anggara Deki',
@@ -167,6 +175,10 @@ void main() {
           home: DashboardScreen(
             role: UserRole.student,
             studentName: 'Ryan Anggara Deki',
+            profileDetails: ryanProfile,
+            teachers: sampleTeachers,
+            teamStore: TeamWorkStore(seed: sampleSeed),
+            competitionStore: CompetitionStore(seed: sampleSeed),
             onLogout: () {},
             projectStore: store,
             notificationStore: notifications,

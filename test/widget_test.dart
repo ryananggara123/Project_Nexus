@@ -12,13 +12,15 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:project_nexus/features/auth/screens/auth_gate.dart';
 import 'package:project_nexus/main.dart';
 
+import 'fixtures/sample_data.dart';
+
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   testWidgets('splash shows app branding before login', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(const ProjectNexusApp());
+    await tester.pumpWidget(ProjectNexusApp(seed: sampleSeed));
 
     expect(find.text('ProjectNexus'), findsOneWidget);
     expect(find.text('SATU TIM, BANYAK IDE'), findsOneWidget);
@@ -38,7 +40,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(const ProjectNexusApp());
+    await tester.pumpWidget(ProjectNexusApp(seed: sampleSeed));
     await tester.pump(AuthGate.splashDuration);
     await tester.pumpAndSettle();
 
@@ -54,7 +56,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(const ProjectNexusApp());
+    await tester.pumpWidget(ProjectNexusApp(seed: sampleSeed));
     await tester.pump(AuthGate.splashDuration);
     await tester.pumpAndSettle();
 
@@ -66,7 +68,7 @@ void main() {
   testWidgets('login validates email and password', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(const ProjectNexusApp());
+    await tester.pumpWidget(ProjectNexusApp(seed: sampleSeed));
     await tester.pump(AuthGate.splashDuration);
     await tester.pumpAndSettle();
 
@@ -81,7 +83,7 @@ void main() {
   testWidgets('student can register and log in with username or NIM', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(const ProjectNexusApp());
+    await tester.pumpWidget(ProjectNexusApp(seed: sampleSeed));
     await tester.pump(AuthGate.splashDuration);
     await tester.pumpAndSettle();
 
@@ -295,29 +297,6 @@ void main() {
     expect(find.text('Aplikasi Pemantau Kualitas Air IoT'), findsOneWidget);
   });
 
-  testWidgets('dashboard shows school achievement catalog', (
-    WidgetTester tester,
-  ) async {
-    await _loginAs(tester);
-
-    await tester.scrollUntilVisible(
-      find.text('Katalog prestasi'),
-      150,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Katalog prestasi'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Karya yang membanggakan'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('Inovasi Teknologi Lingkungan'),
-      220,
-      scrollable: find.byType(Scrollable).first,
-    );
-    expect(find.text('Inovasi Teknologi Lingkungan'), findsOneWidget);
-  });
-
   testWidgets('student workspace shows sample tasks and can add one', (
     WidgetTester tester,
   ) async {
@@ -483,7 +462,17 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('profile_edit')));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const Key('profile_name')), 'Ryan Deki');
+    // Nama terikat pada akun sehingga tidak dapat diubah dari profil.
+    expect(
+      tester
+          .widget<TextFormField>(find.byKey(const Key('profile_name')))
+          .enabled,
+      isFalse,
+    );
+    await tester.enterText(
+      find.byKey(const Key('profile_bio')),
+      'Aktif di klub debat sekolah.',
+    );
     await tester.ensureVisible(
       find.byKey(const Key('profile_interest_Sosial & Budaya')),
     );
@@ -496,7 +485,14 @@ void main() {
     await tester.tap(find.text('Simpan profil'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Ryan Deki'), findsOneWidget);
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 3000));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Aktif di klub debat sekolah.'),
+      150,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Aktif di klub debat sekolah.'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Sosial & Budaya'),
       220,
@@ -504,18 +500,7 @@ void main() {
     );
     expect(find.text('Sosial & Budaya'), findsOneWidget);
     expect(find.text('Waktu luang: 5 jam per minggu'), findsOneWidget);
-
-    await tester.pumpWidget(const SizedBox.shrink());
-    await _loginAs(tester);
-    await tester.tap(find.text('Profil'));
-    await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-      find.text('Preferensi rekomendasi'),
-      220,
-      scrollable: find.byType(Scrollable).first,
-    );
-    expect(find.text('Sosial & Budaya'), findsOneWidget);
-    expect(find.text('Waktu luang: 5 jam per minggu'), findsOneWidget);
+    // Penyimpanan profil ke database akun diuji di profile_storage_test.dart.
   });
 
   testWidgets('teacher profile shows mentor information', (
@@ -527,7 +512,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Budi Santoso'), findsOneWidget);
-    expect(find.text('Guru Pendamping · Teknologi Informasi'), findsOneWidget);
+    expect(find.text('Guru Pendamping'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Mentoring'),
       200,
@@ -600,8 +585,7 @@ void main() {
       const Offset(0, 1000),
     );
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Lamaran saya'));
-    await tester.tap(find.text('Lamaran saya'));
+    await _openHomeTab(tester, 'Lamaran saya');
     await tester.pumpAndSettle();
     expect(find.text('Sistem Informasi Perpustakaan'), findsOneWidget);
     expect(find.text('Menunggu'), findsOneWidget);
@@ -1071,8 +1055,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await _switchAccount(tester, studentEmail: 'dewi.angg@school.id');
-    await tester.ensureVisible(find.text('Lamaran saya'));
-    await tester.tap(find.text('Lamaran saya'));
+    await _openHomeTab(tester, 'Lamaran saya');
     await tester.pumpAndSettle();
     expect(find.text('Diterima'), findsWidgets);
     await tester.tap(find.byKey(const Key('open_application_workspace')));
@@ -1099,7 +1082,7 @@ Future<void> _registerAndLoginAs(
   required String email,
   String password = 'password123',
 }) async {
-  await tester.pumpWidget(const ProjectNexusApp());
+  await tester.pumpWidget(ProjectNexusApp(seed: sampleSeed));
   await tester.pump(AuthGate.splashDuration);
   await tester.pumpAndSettle();
   await tester.tap(find.byKey(const Key('open_registration')));
@@ -1132,7 +1115,7 @@ Future<void> _loginAs(
   String role = 'Siswa',
   String email = 'test@school.id',
 }) async {
-  await tester.pumpWidget(const ProjectNexusApp());
+  await tester.pumpWidget(ProjectNexusApp(seed: sampleSeed));
   await tester.pump(AuthGate.splashDuration);
   await tester.pumpAndSettle();
   await tester.enterText(find.byKey(const Key('login_email')), email);
@@ -1227,6 +1210,20 @@ Future<void> _submitProject(
   await tester.pumpAndSettle();
   await tester.ensureVisible(find.text('Kirim untuk ditinjau'));
   await tester.tap(find.text('Kirim untuk ditinjau'));
+  await tester.pumpAndSettle();
+}
+
+/// Menggulir Beranda sampai tab [label] terlihat di atas layar lalu membukanya.
+Future<void> _openHomeTab(WidgetTester tester, String label) async {
+  final tab = find.text(label);
+  await tester.scrollUntilVisible(
+    tab,
+    150,
+    scrollable: find.byType(Scrollable).first,
+  );
+  await Scrollable.ensureVisible(tester.element(tab), alignment: 0.1);
+  await tester.pumpAndSettle();
+  await tester.tap(tab);
   await tester.pumpAndSettle();
 }
 

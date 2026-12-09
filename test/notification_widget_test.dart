@@ -14,6 +14,8 @@ import 'package:project_nexus/main.dart';
 
 import 'support/memory_auth_backend.dart';
 
+import 'fixtures/sample_data.dart';
+
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
@@ -38,7 +40,9 @@ void main() {
       );
     }
 
-    await tester.pumpWidget(ProjectNexusApp(database: database));
+    await tester.pumpWidget(
+      ProjectNexusApp(seed: sampleSeed, database: database),
+    );
     await tester.pump(AuthGate.splashDuration);
     await tester.pumpAndSettle();
     await _signIn(tester, 'test@school.id');
@@ -83,6 +87,7 @@ void main() {
   ) async {
     _useTallPhone(tester);
     final cloud = MemoryCloudStore();
+    await seedServer(cloud);
     final auth = MemoryAuthBackend();
     await tester.pumpWidget(
       ProjectNexusApp(
@@ -123,16 +128,23 @@ void main() {
 
     await _signIn(tester, 'nadiaputri');
     expect(find.text('Halo, Nadia'), findsOneWidget);
-    // Perangkat pertama mengisi server yang masih kosong.
-    expect(
-      cloud.documents(ProjectWorkflowStore.projectsCollection),
-      isNotEmpty,
+    // Data berasal dari server, bukan dari aplikasi.
+    await tester.scrollUntilVisible(
+      find.text('Aplikasi Pemantau Kualitas Air IoT'),
+      200,
+      scrollable: find.byType(Scrollable).first,
     );
+    await tester.drag(
+      find.byType(CustomScrollView).first,
+      const Offset(0, 4000),
+    );
+    await tester.pumpAndSettle();
 
     // Guru meninjau draf Nadia dari perangkat lain.
     final teacherNotifications = NotificationStore()
       ..startSync(cloud, 'Budi Santoso');
     final teacherDevice = ProjectWorkflowStore(
+      seed: sampleSeed,
       notifications: teacherNotifications,
     )..startSync(cloud);
     await tester.pump();

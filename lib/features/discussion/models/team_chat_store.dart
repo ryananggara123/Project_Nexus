@@ -5,35 +5,22 @@ import 'package:flutter/foundation.dart';
 
 import '../../../core/cloud/cloud_store.dart';
 import '../../../core/storage/local_database.dart';
+import '../../../core/storage/seed_data.dart';
 import 'team_message.dart';
-
-/// Pesan contoh agar ruang diskusi proyek contoh tidak kosong.
-final sampleTeamMessages = [
-  TeamMessage(
-    id: 'sample-msg-1',
-    projectId: 'sample-water-iot',
-    sender: 'Nadia Putri',
-    text: 'Halo tim! Minggu ini kita fokus menentukan titik pengukuran air ya.',
-    sentAt: DateTime(2026, 11, 20, 15, 30),
-  ),
-  TeamMessage(
-    id: 'sample-msg-2',
-    projectId: 'sample-water-iot',
-    sender: 'Rizky Ramadhan',
-    text: 'Siap. Aku cek sumur dekat kantin dan kolam belakang sekolah.',
-    sentAt: DateTime(2026, 11, 20, 15, 42),
-  ),
-];
 
 /// Ruang diskusi tim. Pesan setiap proyek diambil dari server hanya ketika
 /// ruangnya dibuka, lalu disimpan juga di database lokal.
 class TeamChatStore extends ChangeNotifier with CloudSync {
-  TeamChatStore({this.database, DateTime Function()? clock})
-    : _clock = clock ?? DateTime.now {
+  /// [seed] hanya dipakai bila database lokal belum berisi data.
+  TeamChatStore({
+    this.database,
+    DateTime Function()? clock,
+    SeedData seed = SeedData.empty,
+  }) : _clock = clock ?? DateTime.now {
     final stored = database?.readList(LocalDatabase.teamMessagesKey);
     _messages.addAll(
       stored == null
-          ? sampleTeamMessages
+          ? seed.messages
           : decodeAll(stored, TeamMessage.tryFromJson),
     );
   }
@@ -87,10 +74,6 @@ class TeamChatStore extends ChangeNotifier with CloudSync {
   void startSync(CloudStore cloud) {
     beginSync(cloud);
     _watched.clear();
-    // Pesan contoh hanya untuk mode lokal; pesan asli datang dari server.
-    final before = _messages.length;
-    _messages.removeWhere((message) => message.id.startsWith('sample-msg'));
-    if (_messages.length != before) _changed();
   }
 
   /// Mulai mendengarkan pesan [projectId] dari server bila belum.

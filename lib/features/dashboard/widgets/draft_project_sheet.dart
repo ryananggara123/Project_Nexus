@@ -8,10 +8,14 @@ import 'skill_picker.dart';
 class DraftProjectSheet extends StatefulWidget {
   const DraftProjectSheet({
     required this.studentName,
+    this.teachers = const [],
     this.projectToRevise,
     this.competition,
     super.key,
   });
+
+  /// Nama guru terdaftar (dari database) yang dapat dipilih sebagai pendamping.
+  final List<String> teachers;
 
   /// Lomba dari Papan Info Lomba; nama lomba terisi otomatis dan proyek
   /// ditautkan ke lomba tersebut.
@@ -327,23 +331,20 @@ class _DraftProjectSheetState extends State<DraftProjectSheet> {
                         decoration: InputDecoration(
                           labelText: 'Guru pendamping',
                           helperMaxLines: 2,
-                          helperText: projectToRevise == null
-                              ? 'Pilih guru yang akan meninjau pengajuan.'
-                              : 'Tetap ditinjau oleh guru yang sama.',
+                          helperText: projectToRevise != null
+                              ? 'Tetap ditinjau oleh guru yang sama.'
+                              : widget.teachers.isEmpty
+                              ? 'Belum ada guru terdaftar. Hubungi admin sekolah.'
+                              : 'Pilih guru yang akan meninjau pengajuan.',
                         ),
                         items: [
-                          if (projectToRevise == null &&
-                              _selectedTeacher != 'Budi Santoso')
-                            const DropdownMenuItem(
-                              value: 'Budi Santoso',
-                              child: Text('Budi Santoso'),
-                            ),
-                          if (projectToRevise == null &&
-                              _selectedTeacher != 'Siti Rahmawati')
-                            const DropdownMenuItem(
-                              value: 'Siti Rahmawati',
-                              child: Text('Siti Rahmawati'),
-                            ),
+                          if (projectToRevise == null)
+                            for (final teacher in widget.teachers)
+                              if (teacher != _selectedTeacher)
+                                DropdownMenuItem(
+                                  value: teacher,
+                                  child: Text(teacher),
+                                ),
                           if (_selectedTeacher != null)
                             DropdownMenuItem(
                               value: _selectedTeacher,

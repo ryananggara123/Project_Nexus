@@ -9,6 +9,10 @@ import 'package:project_nexus/features/dashboard/screens/dashboard_screen.dart';
 import 'package:project_nexus/features/notifications/data/system_notifier.dart';
 import 'package:project_nexus/features/notifications/models/app_notification.dart';
 import 'package:project_nexus/features/notifications/models/notification_store.dart';
+import 'package:project_nexus/features/dashboard/models/team_work_store.dart';
+import 'package:project_nexus/features/competitions/models/competition_store.dart';
+
+import 'fixtures/sample_data.dart';
 
 class _FakeSystemNotifier implements SystemNotifier {
   final shown = <AppNotification>[];
@@ -41,8 +45,12 @@ void main() {
         home: DashboardScreen(
           role: UserRole.student,
           studentName: 'Ryan Anggara Deki',
+          profileDetails: ryanProfile,
+          teachers: sampleTeachers,
+          teamStore: TeamWorkStore(seed: sampleSeed),
+          competitionStore: CompetitionStore(seed: sampleSeed),
           onLogout: () {},
-          projectStore: ProjectWorkflowStore(),
+          projectStore: ProjectWorkflowStore(seed: sampleSeed),
           notificationStore: mine,
         ),
       ),

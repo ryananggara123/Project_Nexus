@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/storage/local_database.dart';
+import '../models/profile_details.dart';
 import '../models/student_demo_account.dart';
 import '../models/user_role.dart';
 
@@ -14,6 +15,7 @@ class UserAccount {
     this.id,
     this.nim,
     this.username,
+    this.details = const ProfileDetails(),
   });
 
   /// ID pengguna di Firebase Authentication; `null` pada mode lokal.
@@ -24,12 +26,26 @@ class UserAccount {
   final String? nim;
   final String? username;
 
+  /// Bio, institusi, keahlian, minat, dan waktu luang yang diisi pengguna.
+  final ProfileDetails details;
+
+  UserAccount withDetails(ProfileDetails details) => UserAccount(
+    id: id,
+    name: name,
+    role: role,
+    email: email,
+    nim: nim,
+    username: username,
+    details: details,
+  );
+
   Map<String, dynamic> toJson() => {
     'fullName': name,
     'role': role.name,
     'email': email,
     'nim': nim,
     'username': username,
+    'profile': details.toJson(),
   };
 
   /// Membaca profil dari server; `null` bila datanya tidak lengkap.
@@ -42,6 +58,7 @@ class UserAccount {
         email: json['email'] as String,
         nim: json['nim'] as String?,
         username: json['username'] as String?,
+        details: ProfileDetails.fromJson(json['profile']),
       );
     } on TypeError {
       return null;
@@ -90,13 +107,23 @@ abstract interface class AccountService {
 
   Future<void> register(StudentRegistration registration);
 
+  /// Menyimpan isi profil [account] dan mengembalikan akun yang diperbarui.
+  Future<UserAccount> saveProfile(UserAccount account, ProfileDetails details);
+
+  /// Nama seluruh guru terdaftar, untuk pilihan guru pendamping.
+  Future<List<String>> teacherNames();
+
   Future<void> signOut();
 }
 
 /// Akun yang disimpan di database lokal perangkat (mode tanpa internet dan
-/// pengujian). Bila belum ada akun siswa terdaftar, login demo diizinkan.
+/// pengujian). Siswa mendaftar sendiri; akun guru hanya tersedia bila
+/// diberikan lewat [demoAccounts] (pengujian), karena akun guru dibuat
+/// administrator sekolah di Firebase.
 class LocalAccountService implements AccountService {
-  LocalAccountService({this.database})
+  /// [demoAccounts] dipakai pengujian: selama belum ada siswa terdaftar,
+  /// siswa demo pertama dipakai untuk masuk, dan guru dikenali dari emailnya.
+  LocalAccountService({this.database, this.demoAccounts = const []})
     : _accounts = [
         ...decodeAll(
           database?.readList(LocalDatabase.studentAccountsKey) ?? const [],
@@ -104,13 +131,45 @@ class LocalAccountService implements AccountService {
         ),
       ];
 
-  static const demoStudentName = 'Ryan Anggara Deki';
   static const _roleStorageKey = 'project_nexus_auth_role';
   static const _nameStorageKey = 'project_nexus_auth_name';
   static const _emailStorageKey = 'project_nexus_auth_email';
 
   final LocalDatabase? database;
+  final List<UserAccount> demoAccounts;
   final List<StudentDemoAccount> _accounts;
+
+  /// Isi profil per email; disimpan di database lokal bila tersedia.
+  late final Map<String, ProfileDetails> _profiles = {
+    for (final json
+        in database?.readList(LocalDatabase.profilesKey) ?? const [])
+      if (json['email'] case final String email)
+        email: ProfileDetails.fromJson(json['profile']),
+  };
+
+  UserAccount _withStoredProfile(UserAccount account) {
+    final stored = _profiles[account.email.toLowerCase()];
+    return stored == null ? account : account.withDetails(stored);
+  }
+
+  @override
+  Future<UserAccount> saveProfile(
+    UserAccount account,
+    ProfileDetails details,
+  ) async {
+    _profiles[account.email.toLowerCase()] = details;
+    await database?.writeList(LocalDatabase.profilesKey, [
+      for (final entry in _profiles.entries)
+        {'email': entry.key, 'profile': entry.value.toJson()},
+    ]);
+    return account.withDetails(details);
+  }
+
+  @override
+  Future<List<String>> teacherNames() async => [
+    for (final account in demoAccounts)
+      if (account.role == UserRole.teacher) account.name,
+  ];
 
   @override
   String get storageNote => 'Akun tersimpan di perangkat ini.';
@@ -125,7 +184,9 @@ class LocalAccountService implements AccountService {
     if (roleName == null || name == null || email == null) return null;
     for (final role in UserRole.values) {
       if (role.name == roleName) {
-        return UserAccount(name: name, role: role, email: email);
+        return _withStoredProfile(
+          UserAccount(name: name, role: role, email: email),
+        );
       }
     }
     return null;
@@ -138,15 +199,26 @@ class LocalAccountService implements AccountService {
     required String password,
   }) async {
     final normalized = identifier.trim();
+    UserAccount? demo(bool Function(UserAccount account) test) {
+      for (final account in demoAccounts) {
+        if (account.role == role && test(account)) return account;
+      }
+      return null;
+    }
+
     final UserAccount account;
     if (role == UserRole.teacher) {
-      account = UserAccount(
-        name: normalized.toLowerCase() == 'siti.rahmawati@school.id'
-            ? 'Siti Rahmawati'
-            : 'Budi Santoso',
-        role: role,
-        email: normalized.toLowerCase(),
-      );
+      final teacher =
+          demo((a) => a.email.toLowerCase() == normalized.toLowerCase()) ??
+          demo((_) => true);
+      if (teacher == null) {
+        throw const AccountException(
+          'Akun guru tidak ditemukan. Akun guru dibuat oleh administrator '
+          'sekolah.',
+          field: AccountField.identifier,
+        );
+      }
+      account = teacher;
     } else {
       StudentDemoAccount? student;
       for (final candidate in _accounts) {
@@ -161,22 +233,25 @@ class LocalAccountService implements AccountService {
           field: AccountField.password,
         );
       }
-      if (student == null && _accounts.isNotEmpty) {
+      final demoStudent = _accounts.isEmpty ? demo((_) => true) : null;
+      if (student == null && demoStudent == null) {
         throw const AccountException(
           'Akun siswa tidak ditemukan. Periksa data masuk.',
           field: AccountField.identifier,
         );
       }
-      account = UserAccount(
-        name: student?.fullName ?? demoStudentName,
-        role: role,
-        email: student?.email ?? 'ryan@school.id',
-        nim: student?.nim,
-        username: student?.username,
-      );
+      account =
+          demoStudent ??
+          UserAccount(
+            name: student!.fullName,
+            role: role,
+            email: student.email,
+            nim: student.nim,
+            username: student.username,
+          );
     }
     await _saveSession(account);
-    return account;
+    return _withStoredProfile(account);
   }
 
   @override

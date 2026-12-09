@@ -17,7 +17,7 @@ import '../../notifications/data/system_notifier.dart';
 import '../../notifications/models/app_notification.dart';
 import '../../notifications/models/notification_store.dart';
 import '../../notifications/widgets/notification_center.dart';
-import '../data/dashboard_sample_data.dart';
+import '../../auth/models/profile_details.dart';
 import '../data/recommendation_preferences_store.dart';
 import '../models/dashboard_models.dart';
 import '../models/project_application.dart';
@@ -28,7 +28,6 @@ import '../models/team_work_store.dart';
 import '../models/profile_data.dart';
 import '../models/profile_photo_store.dart';
 import '../models/workspace_task.dart';
-import '../widgets/achievement_card.dart';
 import '../widgets/approval_request_card.dart';
 import '../widgets/applicant_management_dialog.dart';
 import '../widgets/dashboard_header.dart';
@@ -56,8 +55,20 @@ class DashboardScreen extends StatefulWidget {
     this.studentName,
     this.teacherName,
     this.email,
+    this.profileDetails = const ProfileDetails(),
+    this.onProfileSaved,
+    this.teachers = const [],
     super.key,
   });
+
+  /// Isi profil dari akun (database). Kosong untuk pengguna baru.
+  final ProfileDetails profileDetails;
+
+  /// Menyimpan perubahan profil ke database akun.
+  final ValueChanged<ProfileDetails>? onProfileSaved;
+
+  /// Guru terdaftar untuk pilihan guru pendamping.
+  final List<String> teachers;
 
   final UserRole role;
   final VoidCallback onLogout;
@@ -89,7 +100,9 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
-  static const _preferencesStore = RecommendationPreferencesStore();
+  /// Hanya dipakai untuk memindahkan profil lama yang dulu disimpan di
+  /// perangkat ke database akun.
+  static const _legacyPreferences = RecommendationPreferencesStore();
 
   int _navigationIndex = 0;
   int _dashboardTab = 0;
@@ -97,7 +110,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   String _selectedSkill = 'Semua';
   String _searchQuery = '';
   bool _beginnerOnly = false;
-  bool _profileEditedBeforePreferencesLoad = false;
+  bool _profileEdited = false;
   TeamWorkStore? _ownedTeamStore;
   late final TeamWorkStore _teamStore =
       widget.teamStore ?? (_ownedTeamStore = TeamWorkStore());
@@ -115,31 +128,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
   TeamChatStore? _ownedChatStore;
   late final TeamChatStore _chat =
       widget.chatStore ?? (_ownedChatStore = TeamChatStore());
-  late ProfileData _profile = _isTeacherView
-      ? ProfileData(
-          name: _currentTeacherName,
-          roleLabel: 'Guru Pendamping · Teknologi Informasi',
-          institution: 'ProjectNexus · SMA Nusantara',
-          email: widget.email ?? _teacherEmail,
-          bio: 'Mendampingi siswa mengembangkan ide teknologi menjadi proyek yang berdampak dan siap berkompetisi.',
-          skills: ['Mentoring', 'IoT', 'Riset', 'Pengembangan Proyek'],
-        )
-      : ProfileData(
-          name: widget.studentName ?? 'Ryan Anggara Deki',
-          roleLabel: 'Siswa · Kelas XI',
-          institution: 'SMA Nusantara · Bandar Lampung',
-          email: widget.email ?? 'ryan@school.id',
-          bio: 'Siswa yang tertarik pada pengembangan aplikasi mobile, desain produk digital, dan kolaborasi lintas keahlian.',
-          skills: ['Flutter', 'UI/UX', 'Prototyping', 'Kolaborasi'],
-          interests: ['Teknologi', 'Desain & UI/UX', 'Lingkungan'],
-          weeklyAvailableHours: 3,
-        );
+
+  /// Profil disusun dari akun yang masuk; isinya berasal dari database.
+  late ProfileData _profile = ProfileData(
+    name: _isTeacherView ? _currentTeacherName : widget.studentName ?? '',
+    roleLabel: _isTeacherView ? 'Guru Pendamping' : 'Siswa',
+    email: widget.email ?? '',
+    institution: widget.profileDetails.institution,
+    bio: widget.profileDetails.bio,
+    skills: widget.profileDetails.skills,
+    interests: widget.profileDetails.interests,
+    weeklyAvailableHours: widget.profileDetails.weeklyHours,
+  );
 
   bool get _isTeacherView => widget.role == UserRole.teacher;
-  String get _currentTeacherName => widget.teacherName ?? 'Budi Santoso';
-  String get _teacherEmail => _currentTeacherName == 'Siti Rahmawati'
-      ? 'siti.rahmawati@school.id'
-      : 'budi.santoso@school.id';
+  String get _currentTeacherName => widget.teacherName ?? '';
   List<ProjectListing> get _projects => widget.projectStore.projects;
 
   List<ProjectRecommendation> get _visibleProjects {
@@ -170,7 +173,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     _talents.addListener(_onStoreChanged);
     _chat.addListener(_onStoreChanged);
     _incomingNotifications = _notifications.incoming.listen(_announce);
-    if (!_isTeacherView) _restoreRecommendationPreferences();
+    if (!_isTeacherView) unawaited(_migrateLegacyProfile());
   }
 
   @override
@@ -667,19 +670,23 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  Future<void> _restoreRecommendationPreferences() async {
-    final accountId = _preferenceAccountId;
-    final preferences = await _preferencesStore.load(accountId);
-    if (!mounted) return;
-    if (preferences != null && !_profileEditedBeforePreferencesLoad) {
-      setState(() {
-        _profile = _profile.copyWith(
-          bio: preferences.bio,
-          skills: preferences.skills,
-          interests: preferences.interests,
-          weeklyAvailableHours: preferences.weeklyAvailableHours,
+  /// Versi lama menyimpan keahlian dan minat hanya di perangkat. Bila akun
+  /// belum punya profil di database, profil lama itu dipindahkan sekali.
+  Future<void> _migrateLegacyProfile() async {
+    if (widget.profileDetails.isEmpty) {
+      final legacy = await _legacyPreferences.load(_profile.name);
+      if (!mounted) return;
+      if (legacy != null && !_profileEdited) {
+        _onProfileChanged(
+          _profile.copyWith(
+            bio: legacy.bio,
+            skills: legacy.skills,
+            interests: legacy.interests,
+            weeklyAvailableHours: legacy.weeklyAvailableHours,
+          ),
         );
-      });
+        return;
+      }
     }
     _publishTalent();
   }
@@ -704,20 +711,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   void _onProfileChanged(ProfileData profile) {
     setState(() {
-      _profileEditedBeforePreferencesLoad = true;
+      _profileEdited = true;
       _profile = profile;
     });
-    if (!_isTeacherView) {
-      unawaited(_saveRecommendationPreferences(profile));
-      _publishTalent();
-    }
+    widget.onProfileSaved?.call(
+      ProfileDetails(
+        bio: profile.bio,
+        institution: profile.institution,
+        skills: profile.skills,
+        interests: profile.interests,
+        weeklyHours: profile.weeklyAvailableHours,
+      ),
+    );
+    if (!_isTeacherView) _publishTalent();
   }
-
-  Future<void> _saveRecommendationPreferences(ProfileData profile) async {
-    await _preferencesStore.save(_preferenceAccountId, profile);
-  }
-
-  String get _preferenceAccountId => widget.studentName ?? 'Ryan Anggara Deki';
 
   void _updateWorkspaceTaskStatus(
     String projectId,
@@ -769,7 +776,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
         if (_dashboardTab == 0) ..._buildProjectFeed(),
         if (_dashboardTab == 1) ..._buildStudentSubmissions(),
         if (_dashboardTab == 2) ..._buildStudentApplications(),
-        if (_dashboardTab == 3) ..._buildAchievementCatalog(),
       ],
     );
   }
@@ -1000,17 +1006,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     ];
   }
 
-  List<Widget> _buildAchievementCatalog() {
-    return [
-      const SectionTitle(
-        'Karya yang membanggakan',
-        subtitle: 'Perjalanan prestasi siswa sekolah.',
-      ),
-      const SizedBox(height: 14),
-      ...schoolAchievements.map(AchievementCard.new),
-    ];
-  }
-
   Future<void> _showProjectDetails(ProjectListing project) async {
     final application = widget.projectStore.applicationFor(
       project.id,
@@ -1177,6 +1172,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       backgroundColor: Colors.transparent,
       builder: (context) => DraftProjectSheet(
         studentName: _profile.name,
+        teachers: widget.teachers,
         competition: competition,
       ),
     );

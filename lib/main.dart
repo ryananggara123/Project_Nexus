@@ -9,6 +9,7 @@ import 'package:hive_ce_flutter/hive_flutter.dart';
 import 'core/cloud/cloud_store.dart';
 import 'core/cloud/firestore_cloud_store.dart';
 import 'core/storage/local_database.dart';
+import 'core/storage/seed_data.dart';
 import 'core/theme/app_theme.dart';
 import 'features/auth/data/account_service.dart';
 import 'features/auth/data/cloud_account_service.dart';
@@ -77,11 +78,20 @@ Future<void> _enableSystemNotifications() async {
 }
 
 class ProjectNexusApp extends StatelessWidget {
-  const ProjectNexusApp({this.database, this.cloud, this.accounts, super.key});
+  const ProjectNexusApp({
+    this.database,
+    this.cloud,
+    this.accounts,
+    this.seed = SeedData.empty,
+    super.key,
+  });
 
   final LocalDatabase? database;
   final CloudStore? cloud;
   final AccountService? accounts;
+
+  /// Data awal untuk pengujian; aplikasi sungguhan memulai dari database.
+  final SeedData seed;
 
   @override
   Widget build(BuildContext context) {
@@ -93,7 +103,12 @@ class ProjectNexusApp extends StatelessWidget {
       supportedLocales: const [Locale('id')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       theme: AppTheme.light,
-      home: AuthGate(database: database, cloud: cloud, accounts: accounts),
+      home: AuthGate(
+        database: database,
+        cloud: cloud,
+        accounts: accounts,
+        seed: seed,
+      ),
     );
   }
 }

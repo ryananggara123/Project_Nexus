@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/cloud/cloud_store.dart';
 import '../../../core/storage/local_database.dart';
+import '../../../core/storage/seed_data.dart';
 import '../../competitions/models/competition_store.dart';
 import '../../dashboard/models/profile_photo_store.dart';
 import '../../discussion/models/team_chat_store.dart';
@@ -13,12 +14,22 @@ import '../../dashboard/models/team_work_store.dart';
 import '../../dashboard/screens/dashboard_screen.dart';
 import '../../notifications/models/notification_store.dart';
 import '../data/account_service.dart';
+import '../models/profile_details.dart';
 import '../models/user_role.dart';
 import 'login_screen.dart';
 import 'splash_screen.dart';
 
 class AuthGate extends StatefulWidget {
-  const AuthGate({this.database, this.cloud, this.accounts, super.key});
+  const AuthGate({
+    this.database,
+    this.cloud,
+    this.accounts,
+    this.seed = SeedData.empty,
+    super.key,
+  });
+
+  /// Data awal untuk penyimpanan yang masih kosong; hanya diisi pengujian.
+  final SeedData seed;
 
   /// Database lokal. Bila kosong, data hanya disimpan di memori.
   final LocalDatabase? database;
@@ -41,26 +52,38 @@ class _AuthGateState extends State<AuthGate> {
   bool _restoring = true;
   Timer? _splashTimer;
   late final AccountService _accounts =
-      widget.accounts ?? LocalAccountService(database: widget.database);
+      widget.accounts ??
+      LocalAccountService(
+        database: widget.database,
+        demoAccounts: widget.seed.accounts,
+      );
+  List<String> _teachers = const [];
   late final NotificationStore _notificationStore = NotificationStore(
     database: widget.database,
   );
   late final ProjectWorkflowStore _projectStore = ProjectWorkflowStore(
     database: widget.database,
     notifications: _notificationStore,
+    seed: widget.seed,
   );
   late final ProfilePhotoStore _photoStore = ProfilePhotoStore(
     database: widget.database,
   );
   late final CompetitionStore _competitionStore = CompetitionStore(
     database: widget.database,
+    seed: widget.seed,
   );
   late final TeamWorkStore _teamStore = TeamWorkStore(
     database: widget.database,
+    seed: widget.seed,
   );
-  late final TalentStore _talentStore = TalentStore(database: widget.database);
+  late final TalentStore _talentStore = TalentStore(
+    database: widget.database,
+    seed: widget.seed,
+  );
   late final TeamChatStore _chatStore = TeamChatStore(
     database: widget.database,
+    seed: widget.seed,
   );
 
   @override
@@ -106,6 +129,32 @@ class _AuthGateState extends State<AuthGate> {
       _notificationStore.startSync(cloud, account.name);
     }
     setState(() => _account = account);
+    unawaited(_loadTeachers());
+  }
+
+  /// Daftar guru pendamping diambil dari akun guru di database.
+  Future<void> _loadTeachers() async {
+    try {
+      final teachers = await _accounts.teacherNames();
+      if (mounted) setState(() => _teachers = teachers);
+    } on Object catch (error) {
+      debugPrint('Daftar guru tidak dapat dimuat: $error');
+    }
+  }
+
+  /// Menyimpan profil ke database akun. Bila gagal, perubahan tetap tampil
+  /// dan akan tersimpan saat profil diubah lagi.
+  Future<void> _saveProfile(ProfileDetails details) async {
+    final account = _account;
+    if (account == null) return;
+    try {
+      final saved = await _accounts.saveProfile(account, details);
+      if (mounted && identical(_account, account)) {
+        setState(() => _account = saved);
+      }
+    } on Object catch (error) {
+      debugPrint('Profil tidak dapat disimpan: $error');
+    }
   }
 
   Future<void> _leave() async {
@@ -139,6 +188,9 @@ class _AuthGateState extends State<AuthGate> {
         studentName: isTeacher ? null : account.name,
         teacherName: isTeacher ? account.name : null,
         email: account.email,
+        profileDetails: account.details,
+        onProfileSaved: _saveProfile,
+        teachers: _teachers,
         projectStore: _projectStore,
         teamStore: _teamStore,
         notificationStore: _notificationStore,

@@ -1,4 +1,5 @@
 import '../../../core/cloud/cloud_store.dart';
+import '../models/profile_details.dart';
 import '../models/user_role.dart';
 import 'account_service.dart';
 
@@ -134,6 +135,33 @@ class CloudAccountService implements AccountService {
 
   @override
   Future<void> signOut() => _auth.signOut();
+
+  /// Profil disimpan pada dokumen akun di koleksi `users`. Aturan keamanan
+  /// hanya mengizinkan pemilik akun, dan nama, peran, serta email tetap.
+  @override
+  Future<UserAccount> saveProfile(
+    UserAccount account,
+    ProfileDetails details,
+  ) async {
+    final updated = account.withDetails(details);
+    final userId = account.id;
+    if (userId != null) {
+      await _cloud.set(usersCollection, userId, updated.toJson());
+    }
+    return updated;
+  }
+
+  /// Guru diambil dari akun berperan guru di koleksi `users`.
+  @override
+  Future<List<String>> teacherNames() async {
+    final documents = await _cloud
+        .watch(usersCollection, field: 'role', isEqualTo: UserRole.teacher.name)
+        .first;
+    return [
+      for (final document in documents)
+        if (document['fullName'] case final String name) name,
+    ]..sort();
+  }
 
   Future<UserAccount?> _profile(String userId) async {
     final json = await _cloud.get(usersCollection, userId);

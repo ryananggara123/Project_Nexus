@@ -2,10 +2,10 @@ import 'package:flutter/foundation.dart';
 
 import '../../../core/cloud/cloud_store.dart';
 import '../../../core/storage/local_database.dart';
+import '../../../core/storage/seed_data.dart';
 import '../../auth/models/user_role.dart';
 import '../../notifications/models/app_notification.dart';
 import '../../notifications/models/notification_store.dart';
-import '../data/dashboard_sample_data.dart';
 import 'dashboard_models.dart';
 import 'portfolio_item.dart';
 import 'project_application.dart';
@@ -15,8 +15,14 @@ class ProjectWorkflowStore extends ChangeNotifier with CloudSync {
   /// Dengan [database], data dimuat saat dibuka dan disimpan setiap berubah.
   /// Bila [notifications] diisi, pihak terkait diberi tahu setiap ada
   /// pengajuan, keputusan guru, lamaran, dan keputusan ketua proyek.
-  ProjectWorkflowStore({this.database, this.notifications}) {
-    _restore();
+  /// [seed] hanya dipakai bila database lokal belum berisi data, misalnya
+  /// pada pengujian; aplikasi memulai dari data kosong lalu memuat server.
+  ProjectWorkflowStore({
+    this.database,
+    this.notifications,
+    SeedData seed = SeedData.empty,
+  }) {
+    _restore(seed);
   }
 
   static const projectsCollection = 'projects';
@@ -34,22 +40,22 @@ class ProjectWorkflowStore extends ChangeNotifier with CloudSync {
   /// Selesai ketika penyimpanan terakhir ke database sudah tertulis.
   Future<void> get saved => _lastSave;
 
-  void _restore() {
+  void _restore(SeedData seed) {
     final storedProjects = database?.readList(LocalDatabase.projectsKey);
     final storedApplications = database?.readList(
       LocalDatabase.applicationsKey,
     );
     _projects.addAll(
       storedProjects == null
-          ? dashboardProjects
+          ? seed.projects
           : decodeAll(storedProjects, ProjectListing.tryFromJson),
     );
     _applications.addAll(
       storedApplications == null
-          ? sampleApplications
+          ? seed.applications
           : decodeAll(storedApplications, ProjectApplication.tryFromJson),
     );
-    // Pembukaan pertama (atau data rusak): simpan data awal ke database.
+    // Pembukaan pertama (atau data rusak): simpan isi awal ke database.
     if (storedProjects == null || storedApplications == null) _persist();
   }
 
@@ -84,14 +90,8 @@ class ProjectWorkflowStore extends ChangeNotifier with CloudSync {
   void startSync(CloudStore cloud) {
     beginSync(cloud);
     listenRemote(projectsCollection, (documents) {
+      // Server adalah sumber data: proyek yang tidak ada di server dibuang.
       final remote = decodeAll(documents, ProjectListing.tryFromJson);
-      if (remote.isEmpty) {
-        // Server masih kosong: data di perangkat ini menjadi data awal.
-        for (final project in _projects) {
-          upload(projectsCollection, project.id, project.toJson());
-        }
-        return;
-      }
       final merged = mergeById(_projects, remote, (project) => project.id);
       _projects
         ..clear()
@@ -101,12 +101,6 @@ class ProjectWorkflowStore extends ChangeNotifier with CloudSync {
     });
     listenRemote(applicationsCollection, (documents) {
       final remote = decodeAll(documents, ProjectApplication.tryFromJson);
-      if (remote.isEmpty) {
-        for (final application in _applications) {
-          upload(applicationsCollection, application.id, application.toJson());
-        }
-        return;
-      }
       final merged = mergeById(
         _applications,
         remote,

@@ -1,5 +1,3 @@
-import 'package:flutter/material.dart';
-
 enum ProjectDifficulty {
   beginner('Pemula'),
   intermediate('Menengah'),
@@ -160,22 +158,4 @@ class ProjectListing {
       return null;
     }
   }
-}
-
-class SchoolAchievement {
-  const SchoolAchievement({
-    required this.title,
-    required this.category,
-    required this.team,
-    required this.year,
-    required this.icon,
-    required this.color,
-  });
-
-  final String title;
-  final String category;
-  final String team;
-  final String year;
-  final IconData icon;
-  final Color color;
 }

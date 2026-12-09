@@ -11,6 +11,8 @@ import 'package:project_nexus/features/dashboard/models/team_work_store.dart';
 import 'package:project_nexus/features/dashboard/models/workspace_task.dart';
 import 'package:project_nexus/main.dart';
 
+import 'fixtures/sample_data.dart';
+
 const _karya = PortfolioItem(
   owner: 'Ryan Anggara Deki',
   title: 'Poster Lomba',
@@ -38,7 +40,7 @@ void main() {
 
     setUp(() {
       database = LocalDatabase(MemoryKeyValueStore());
-      store = TeamWorkStore(database: database);
+      store = TeamWorkStore(seed: sampleSeed, database: database);
     });
 
     test('task can be edited and deleted', () async {
@@ -65,7 +67,7 @@ void main() {
       );
       await store.saved;
 
-      final reopened = TeamWorkStore(database: database);
+      final reopened = TeamWorkStore(seed: sampleSeed, database: database);
       expect(reopened.tasksFor('sample-water-iot'), hasLength(count - 1));
       expect(
         reopened.tasksFor('sample-water-iot').map((task) => task.title),
@@ -132,7 +134,10 @@ void main() {
         isNull,
       );
       expect(
-        TeamWorkStore(database: database).portfolioItems.map((i) => i.title),
+        TeamWorkStore(
+          seed: sampleSeed,
+          database: database,
+        ).portfolioItems.map((i) => i.title),
         isNot(contains('Poster Lomba')),
       );
     });
@@ -259,7 +264,10 @@ void _useTallPhone(WidgetTester tester) {
 
 Future<void> _login(WidgetTester tester) async {
   await tester.pumpWidget(
-    ProjectNexusApp(database: LocalDatabase(MemoryKeyValueStore())),
+    ProjectNexusApp(
+      seed: sampleSeed,
+      database: LocalDatabase(MemoryKeyValueStore()),
+    ),
   );
   await tester.pump(AuthGate.splashDuration);
   await tester.pumpAndSettle();

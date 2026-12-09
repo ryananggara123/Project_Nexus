@@ -8,7 +8,9 @@ import 'package:hive_ce/hive_ce.dart';
 import 'package:project_nexus/core/storage/local_database.dart';
 import 'package:project_nexus/features/auth/models/student_demo_account.dart';
 import 'package:project_nexus/features/auth/models/user_role.dart';
-import 'package:project_nexus/features/dashboard/data/dashboard_sample_data.dart';
+
+import 'fixtures/sample_data.dart';
+
 import 'package:project_nexus/features/dashboard/models/dashboard_models.dart';
 import 'package:project_nexus/features/dashboard/models/portfolio_item.dart';
 import 'package:project_nexus/features/dashboard/models/project_application.dart';
@@ -45,12 +47,12 @@ void main() {
 
     test('first launch saves the sample data into the database', () async {
       final database = await LocalDatabase.openHive();
-      final store = ProjectWorkflowStore(database: database);
+      final store = ProjectWorkflowStore(seed: sampleSeed, database: database);
       await store.saved;
 
       expect(
         database.readList(LocalDatabase.projectsKey),
-        hasLength(dashboardProjects.length),
+        hasLength(sampleProjects.length),
       );
       expect(
         database.readList(LocalDatabase.applicationsKey),
@@ -60,6 +62,7 @@ void main() {
 
     test('projects and applications survive reopening the database', () async {
       var store = ProjectWorkflowStore(
+        seed: sampleSeed,
         database: await LocalDatabase.openHive(),
       );
       store.submit(
@@ -82,7 +85,10 @@ void main() {
       await store.saved;
       await Hive.close();
 
-      store = ProjectWorkflowStore(database: await LocalDatabase.openHive());
+      store = ProjectWorkflowStore(
+        seed: sampleSeed,
+        database: await LocalDatabase.openHive(),
+      );
       final restored = store.projects.firstWhere(
         (project) => project.id == _project.id,
       );
@@ -105,7 +111,10 @@ void main() {
     test(
       'workspace tasks and portfolio survive reopening the database',
       () async {
-        var store = TeamWorkStore(database: await LocalDatabase.openHive());
+        var store = TeamWorkStore(
+          seed: sampleSeed,
+          database: await LocalDatabase.openHive(),
+        );
         final firstTask = store.tasksFor('sample-water-iot').first;
         store.updateTaskStatus(
           'sample-water-iot',
@@ -135,7 +144,10 @@ void main() {
         await store.saved;
         await Hive.close();
 
-        store = TeamWorkStore(database: await LocalDatabase.openHive());
+        store = TeamWorkStore(
+          seed: sampleSeed,
+          database: await LocalDatabase.openHive(),
+        );
         final tasks = store.tasksFor('sample-water-iot');
         expect(tasks.first.status, WorkspaceTaskStatus.inProgress);
         expect(
@@ -151,7 +163,10 @@ void main() {
 
     test('portfolio photos survive reopening the database', () async {
       final photo = Uint8List.fromList(List.generate(2048, (i) => i % 256));
-      var store = TeamWorkStore(database: await LocalDatabase.openHive());
+      var store = TeamWorkStore(
+        seed: sampleSeed,
+        database: await LocalDatabase.openHive(),
+      );
       store.addPortfolioItem(
         const PortfolioItem(
           owner: 'Ryan Anggara Deki',
@@ -167,7 +182,10 @@ void main() {
       await store.saved;
       await Hive.close();
 
-      store = TeamWorkStore(database: await LocalDatabase.openHive());
+      store = TeamWorkStore(
+        seed: sampleSeed,
+        database: await LocalDatabase.openHive(),
+      );
       final item = store.portfolioItems.first;
       expect(item.imageId, isNotNull);
       expect(store.imageFor(item.imageId!), photo);
@@ -180,7 +198,10 @@ void main() {
       LocalDatabase.portfolioImageKey('img-1'),
       '%%% bukan base64',
     );
-    final store = TeamWorkStore(database: LocalDatabase(memory));
+    final store = TeamWorkStore(
+      seed: sampleSeed,
+      database: LocalDatabase(memory),
+    );
 
     expect(store.imageFor('img-1'), isNull);
   });
@@ -207,14 +228,14 @@ void main() {
     await memory.write(LocalDatabase.applicationsKey, '[{"id": 5}]');
     final database = LocalDatabase(memory);
 
-    final store = ProjectWorkflowStore(database: database);
+    final store = ProjectWorkflowStore(seed: sampleSeed, database: database);
     await store.saved;
 
-    expect(store.projects, hasLength(dashboardProjects.length));
+    expect(store.projects, hasLength(sampleProjects.length));
     expect(store.applications, isEmpty);
     expect(
       database.readList(LocalDatabase.projectsKey),
-      hasLength(dashboardProjects.length),
+      hasLength(sampleProjects.length),
     );
   });
 }

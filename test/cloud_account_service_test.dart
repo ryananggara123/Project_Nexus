@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:project_nexus/core/cloud/cloud_store.dart';
 import 'package:project_nexus/features/auth/data/account_service.dart';
 import 'package:project_nexus/features/auth/data/cloud_account_service.dart';
+import 'package:project_nexus/features/auth/models/profile_details.dart';
 import 'package:project_nexus/features/auth/models/user_role.dart';
 
 import 'support/memory_auth_backend.dart';
@@ -44,6 +45,8 @@ void main() {
       'email': 'ryan@school.id',
       'nim': '2413025074',
       'username': 'RyanAnggara',
+      // Siswa baru mulai dengan profil kosong yang diisinya sendiri.
+      'profile': const ProfileDetails().toJson(),
     });
     // Kata sandi tidak pernah disimpan di Firestore.
     expect(users.single.values, isNot(contains('password123')));

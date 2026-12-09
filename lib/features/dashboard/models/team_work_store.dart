@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../core/cloud/cloud_store.dart';
 import '../../../core/storage/local_database.dart';
-import '../data/dashboard_sample_data.dart';
+import '../../../core/storage/seed_data.dart';
 import 'portfolio_item.dart';
 import 'workspace_task.dart';
 
@@ -15,8 +15,9 @@ import 'workspace_task.dart';
 /// Tugas Workspace dan karya portofolio (beserta fotonya) juga disinkronkan
 /// ke server agar terlihat sama di semua perangkat.
 class TeamWorkStore extends ChangeNotifier with CloudSync {
-  TeamWorkStore({this.database}) {
-    _restore();
+  /// [seed] hanya dipakai bila database lokal belum berisi data.
+  TeamWorkStore({this.database, SeedData seed = SeedData.empty}) {
+    _restore(seed);
   }
 
   static const workspacesCollection = 'workspaces';
@@ -213,11 +214,11 @@ class TeamWorkStore extends ChangeNotifier with CloudSync {
       ? item.copyWith(id: PortfolioItem.idFor(item.owner, item.title))
       : item;
 
-  void _restore() {
+  void _restore(SeedData seed) {
     final storedTasks = database?.readList(LocalDatabase.workspaceTasksKey);
     final storedItems = database?.readList(LocalDatabase.portfolioItemsKey);
     if (storedTasks == null) {
-      sampleWorkspaceTasks.forEach(
+      seed.workspaceTasks.forEach(
         (projectId, tasks) => _tasks[projectId] = [...tasks],
       );
     } else {
@@ -231,7 +232,7 @@ class TeamWorkStore extends ChangeNotifier with CloudSync {
     }
     _portfolioItems.addAll(
       (storedItems == null
-              ? samplePortfolioItems
+              ? seed.portfolioItems
               : decodeAll(storedItems, PortfolioItem.tryFromJson))
           .map(_withId),
     );
@@ -276,16 +277,6 @@ class TeamWorkStore extends ChangeNotifier with CloudSync {
   void startSync(CloudStore cloud) {
     beginSync(cloud);
     listenRemote(portfolioItemsCollection, (documents) {
-      if (documents.isEmpty) {
-        // Server masih kosong: karya di perangkat ini menjadi data awal.
-        for (final item in _portfolioItems) {
-          final imageId = item.imageId;
-          final photo = imageId == null ? null : imageFor(imageId);
-          if (photo != null) _uploadImage(imageId!, photo, item.owner);
-          upload(portfolioItemsCollection, item.id!, item.toJson());
-        }
-        return;
-      }
       final remote = [
         ...decodeAll(documents, PortfolioItem.tryFromJson).map(_withId),
       ];
@@ -297,11 +288,6 @@ class TeamWorkStore extends ChangeNotifier with CloudSync {
       _persist();
     });
     listenRemote(workspacesCollection, (documents) {
-      if (documents.isEmpty) {
-        // Server masih kosong: papan tugas di perangkat ini menjadi data awal.
-        _tasks.keys.toList().forEach(_uploadWorkspace);
-        return;
-      }
       _tasks.clear();
       for (final document in documents) {
         final projectId = document['projectId'];

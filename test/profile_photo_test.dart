@@ -11,6 +11,8 @@ import 'package:project_nexus/features/auth/screens/auth_gate.dart';
 import 'package:project_nexus/features/dashboard/models/profile_photo_store.dart';
 import 'package:project_nexus/main.dart';
 
+import 'fixtures/sample_data.dart';
+
 /// PNG 1×1 piksel yang valid agar dapat ditampilkan sebagai gambar.
 final _png = Uint8List.fromList([
   0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, //
@@ -75,7 +77,9 @@ void main() {
       PhotoPicker.instance = _FakePhotoPicker(_png);
       final database = LocalDatabase(MemoryKeyValueStore());
 
-      await tester.pumpWidget(ProjectNexusApp(database: database));
+      await tester.pumpWidget(
+        ProjectNexusApp(seed: sampleSeed, database: database),
+      );
       await tester.pump(AuthGate.splashDuration);
       await tester.pumpAndSettle();
       await tester.enterText(

@@ -74,23 +74,31 @@ class ProfileScreen extends StatelessWidget {
         _ProfileSection(
           title: 'Tentang',
           icon: Icons.person_outline_rounded,
-          child: Text(
-            profile.bio,
-            style: const TextStyle(
-              color: ProjectNexusColors.muted,
-              height: 1.55,
-              fontSize: 14,
-            ),
-          ),
+          child: profile.bio.trim().isEmpty
+              ? const _EmptyHint(
+                  'Belum ada bio. Ketuk ikon pensil untuk melengkapi profil.',
+                )
+              : Text(
+                  profile.bio,
+                  style: const TextStyle(
+                    color: ProjectNexusColors.muted,
+                    height: 1.55,
+                    fontSize: 14,
+                  ),
+                ),
         ),
         _ProfileSection(
           title: 'Keahlian',
           icon: Icons.bolt_rounded,
-          child: Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: profile.skills.map(SkillTag.new).toList(),
-          ),
+          child: profile.skills.isEmpty
+              ? const _EmptyHint(
+                  'Belum ada keahlian. Tambahkan agar ketua tim dapat menemukanmu.',
+                )
+              : Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: profile.skills.map(SkillTag.new).toList(),
+                ),
         ),
         if (_isStudentProfile)
           _ProfileSection(
@@ -107,18 +115,21 @@ class ProfileScreen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 8),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: profile.interests
-                      .map(
-                        (interest) => StatusPill(
-                          label: interest,
-                          color: ProjectNexusColors.teal,
-                        ),
-                      )
-                      .toList(),
-                ),
+                if (profile.interests.isEmpty)
+                  const _EmptyHint('Belum ada minat yang dipilih.')
+                else
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: profile.interests
+                        .map(
+                          (interest) => StatusPill(
+                            label: interest,
+                            color: ProjectNexusColors.teal,
+                          ),
+                        )
+                        .toList(),
+                  ),
                 const SizedBox(height: 14),
                 Text(
                   'Waktu luang: ${profile.weeklyAvailableHours} jam per minggu',
@@ -159,7 +170,9 @@ class ProfileScreen extends StatelessWidget {
               _ContactRow(
                 icon: Icons.location_on_outlined,
                 label: 'Institusi',
-                value: profile.institution,
+                value: profile.institution.trim().isEmpty
+                    ? 'Belum diisi'
+                    : profile.institution,
               ),
             ],
           ),
@@ -421,7 +434,13 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
               TextFormField(
                 key: const Key('profile_name'),
                 controller: _nameController,
-                decoration: const InputDecoration(labelText: 'Nama'),
+                // Nama terikat pada akun dan data proyek, jadi tidak diubah.
+                readOnly: true,
+                enabled: false,
+                decoration: const InputDecoration(
+                  labelText: 'Nama',
+                  helperText: 'Nama mengikuti akun dan tidak dapat diubah.',
+                ),
                 validator: _required,
               ),
               const SizedBox(height: 11),
@@ -873,6 +892,26 @@ class _AchievementList extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+/// Petunjuk singkat ketika bagian profil belum diisi.
+class _EmptyHint extends StatelessWidget {
+  const _EmptyHint(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      text,
+      style: const TextStyle(
+        color: ProjectNexusColors.muted,
+        fontSize: 13,
+        fontStyle: FontStyle.italic,
+        height: 1.5,
+      ),
     );
   }
 }

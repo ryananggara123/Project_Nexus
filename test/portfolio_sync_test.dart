@@ -5,7 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:project_nexus/core/cloud/cloud_store.dart';
 import 'package:project_nexus/core/storage/local_database.dart';
-import 'package:project_nexus/features/dashboard/data/dashboard_sample_data.dart';
+
+import 'fixtures/sample_data.dart';
+
 import 'package:project_nexus/features/dashboard/models/portfolio_item.dart';
 import 'package:project_nexus/features/dashboard/models/team_work_store.dart';
 
@@ -40,10 +42,12 @@ void main() {
 
   setUp(() async {
     cloud = MemoryCloudStore();
-    ryanDevice = TeamWorkStore()..startSync(cloud);
+    await seedServer(cloud);
+    ryanDevice = TeamWorkStore(seed: sampleSeed)..startSync(cloud);
     await pumpEventQueue();
     otherDatabase = LocalDatabase(MemoryKeyValueStore());
-    otherDevice = TeamWorkStore(database: otherDatabase)..startSync(cloud);
+    otherDevice = TeamWorkStore(seed: sampleSeed, database: otherDatabase)
+      ..startSync(cloud);
     await pumpEventQueue();
   });
 

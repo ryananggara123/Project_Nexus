@@ -4,55 +4,18 @@ import 'package:flutter/foundation.dart';
 
 import '../../../core/cloud/cloud_store.dart';
 import '../../../core/storage/local_database.dart';
+import '../../../core/storage/seed_data.dart';
 import 'talent_profile.dart';
-
-/// Siswa contoh dari berbagai bidang untuk mode lokal dan pengujian. Pada mode
-/// cloud, direktori hanya berisi siswa sungguhan yang sudah membuka aplikasi.
-const sampleTalents = [
-  TalentProfile(
-    name: 'Nadia Putri',
-    bio: 'Suka meneliti lingkungan sekitar sekolah dan menari tradisional.',
-    skills: ['Riset', 'Tari', 'Koreografi', 'IoT'],
-    interests: ['Lingkungan', 'Seni & Pertunjukan'],
-    weeklyHours: 5,
-  ),
-  TalentProfile(
-    name: 'Rizky Ramadhan',
-    bio: 'Penulis cerpen dan pencinta sejarah lokal Lampung.',
-    skills: ['Penulis', 'Riset', 'Public Speaking'],
-    interests: ['Sosial & Budaya', 'Bahasa & Debat'],
-  ),
-  TalentProfile(
-    name: 'Siti Aminah',
-    bio: 'Senang merancang tampilan aplikasi dan poster acara sekolah.',
-    skills: ['UI/UX', 'Desain Grafis', 'Flutter'],
-    interests: ['Desain & UI/UX', 'Teknologi'],
-    weeklyHours: 5,
-  ),
-  TalentProfile(
-    name: 'Dimas Pratama',
-    bio: 'Kapten futsal kelas XI, juga fotografer dokumentasi OSIS.',
-    skills: ['Futsal', 'Fotografi', 'Kepemimpinan'],
-    interests: ['Olahraga'],
-    weeklyHours: 8,
-  ),
-  TalentProfile(
-    name: 'Aulia Rahma',
-    bio: 'Anggota klub debat bahasa Inggris, suka berbicara di depan umum.',
-    skills: ['Debat', 'Bahasa Inggris', 'Public Speaking'],
-    interests: ['Bahasa & Debat', 'Pendidikan'],
-    openToInvite: false,
-  ),
-];
 
 /// Direktori Siswa: profil publik siswa beserta catatan ajakan yang sudah
 /// dikirim dari perangkat ini.
 class TalentStore extends ChangeNotifier with CloudSync {
-  TalentStore({this.database}) {
+  /// [seed] hanya dipakai bila database lokal belum berisi data.
+  TalentStore({this.database, SeedData seed = SeedData.empty}) {
     final stored = database?.readList(LocalDatabase.talentProfilesKey);
     _profiles.addAll(
       stored == null
-          ? sampleTalents
+          ? seed.talents
           : decodeAll(stored, TalentProfile.tryFromJson),
     );
     for (final json

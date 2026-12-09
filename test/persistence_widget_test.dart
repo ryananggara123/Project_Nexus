@@ -6,6 +6,8 @@ import 'package:project_nexus/core/storage/local_database.dart';
 import 'package:project_nexus/features/auth/screens/auth_gate.dart';
 import 'package:project_nexus/main.dart';
 
+import 'fixtures/sample_data.dart';
+
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
@@ -43,7 +45,9 @@ void main() {
 }
 
 Future<void> _openApp(WidgetTester tester, LocalDatabase database) async {
-  await tester.pumpWidget(ProjectNexusApp(database: database));
+  await tester.pumpWidget(
+    ProjectNexusApp(seed: sampleSeed, database: database),
+  );
   await tester.pump(AuthGate.splashDuration);
   await tester.pumpAndSettle();
 }

@@ -10,12 +10,7 @@ class DashboardTabBar extends StatelessWidget {
     super.key,
   });
 
-  static const _labels = [
-    'Feed proyek',
-    'Pengajuan saya',
-    'Lamaran saya',
-    'Katalog prestasi',
-  ];
+  static const _labels = ['Feed proyek', 'Pengajuan saya', 'Lamaran saya'];
 
   final int selectedIndex;
   final ValueChanged<int> onChanged;

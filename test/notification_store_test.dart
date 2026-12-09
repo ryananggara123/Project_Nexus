@@ -8,6 +8,8 @@ import 'package:project_nexus/features/dashboard/models/project_workflow_store.d
 import 'package:project_nexus/features/notifications/models/app_notification.dart';
 import 'package:project_nexus/features/notifications/models/notification_store.dart';
 
+import 'fixtures/sample_data.dart';
+
 const _ryan = 'Ryan Anggara Deki';
 const _budi = 'Budi Santoso';
 
@@ -30,7 +32,10 @@ void main() {
 
     setUp(() {
       notifications = NotificationStore();
-      store = ProjectWorkflowStore(notifications: notifications);
+      store = ProjectWorkflowStore(
+        seed: sampleSeed,
+        notifications: notifications,
+      );
     });
 
     List<String> titlesFor(String name) => [
@@ -156,6 +161,7 @@ void main() {
     final cloud = MemoryCloudStore();
     final studentNotifications = NotificationStore()..startSync(cloud, _ryan);
     final studentDevice = ProjectWorkflowStore(
+      seed: sampleSeed,
       notifications: studentNotifications,
     )..startSync(cloud);
     final teacherNotifications = NotificationStore()..startSync(cloud, _budi);
