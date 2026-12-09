@@ -32,7 +32,7 @@ Siswa yang ingin ikut lomba atau membuat proyek sering kesulitan menemukan rekan
 | Foto profil | Foto dari kamera atau galeri, tersimpan di Firestore dan tampil di semua avatar (anggota tim, pelamar, kartu proyek). |
 | Keahlian umum | Keahlian dipilih dari tujuh kelompok (Umum, Seni & Budaya, Olahraga, Sains, Bahasa & Debat, Teknologi, Wirausaha) atau diketik sendiri, sehingga aplikasi dapat dipakai untuk lomba apa pun, bukan hanya lomba IT. |
 | Papan Info Lomba | Menu **Lomba**: guru memasang info lomba (bidang, tingkat, tenggat, hadiah, tautan) dengan hitung mundur berwarna. Siswa dapat langsung membuat tim dari halaman detail lomba. |
-| Hasil lomba, Prestasi Siswa, sertifikat | Ketua mencatat hasil lomba (Juara 1–3, Harapan, Finalis, Peserta); seluruh anggota dan guru mendapat notifikasi. Hasil tampil di menu Lomba › Prestasi Siswa, dan setiap anggota dapat mengunduh sertifikat PDF. |
+| Hasil lomba, Prestasi Siswa, sertifikat | Ketua mengajukan hasil lomba (Juara 1–3, Harapan, Finalis, Peserta) beserta foto sertifikat resmi dari penyelenggara. Guru pendamping memverifikasi atau menolaknya; hanya hasil terverifikasi yang tampil di menu Lomba › Prestasi Siswa dan Riwayat Prestasi, dan setiap anggota dapat mengunduh sertifikat PDF. |
 | Direktori Siswa | Siswa mencari rekan berdasarkan nama, keahlian, atau minat. Siswa dengan keahlian yang dibutuhkan proyek ditaruh paling atas, dan ketua dapat mengirim ajakan bergabung sebagai notifikasi. Siswa dapat menutup diri dari ajakan di Profil. |
 | Langkah memulai | Daftar periksa enam langkah untuk siswa baru (melengkapi profil, memasang foto, melamar atau mengajukan proyek, bergabung tim, menyelesaikan tugas, menambah karya) dengan tombol menuju halaman terkait. Kartu ini hilang dari Beranda setelah semua langkah selesai. Aplikasi sengaja tidak memakai poin, level, atau lencana agar tetap berkesan formal. |
 | Diskusi tim | Ruang obrolan per proyek di Workspace untuk ketua, anggota, dan guru pendamping, tersinkron realtime. |
@@ -177,6 +177,7 @@ flutter test      # 100 pengujian: All tests passed
 | 8 | Semua data dibaca dari database: data contoh dipindahkan ke pengujian, guru pendamping diambil dari akun guru, profil disimpan di akun, tab Katalog prestasi dan proyek fiktif di Firestore dihapus | Selesai |
 | 9 | Peran Admin sekolah (membuat akun guru, menonaktifkan akun) dan fitur Lupa kata sandi, dengan aturan keamanan yang membatasi admin hanya mengubah status akun | Selesai |
 | 10 | Perbaikan akhir: privasi Diskusi Tim dan Workspace, pencegahan nama ganda, dan pembersihan data | Selesai |
+| 11 | Verifikasi hasil lomba oleh guru pendamping dengan bukti foto sertifikat resmi | Selesai |
 
 ## Rencana menuju UAS
 
