@@ -11,6 +11,16 @@ Prototipe aplikasi mobile berbasis Flutter yang membantu siswa membentuk tim pro
 | Program studi | Pendidikan Teknologi Informasi, Universitas Lampung |
 | Platform | Flutter 3.47 (Dart 3.13), target Android dan web |
 
+## Unduh aplikasi
+
+**[Unduh ProjectNexus v1.0.3 untuk Android (APK, 41 MB)](https://github.com/ryananggara123/Project_Nexus/raw/main/release/ProjectNexus-v1.0.3.apk)**
+
+1. Buka tautan di atas dari HP Android (Android 7.0 ke atas), atau unduh di laptop lalu kirim berkasnya ke HP.
+2. Buka berkas `ProjectNexus-v1.0.3.apk`. Jika diminta, izinkan **Instal aplikasi dari sumber tidak dikenal**.
+3. Masuk sebagai guru dengan `budi.santoso@school.id` / `guru12345`, atau daftar akun siswa lewat tombol **Daftar**.
+
+APK ini berlaku untuk prosesor ARM 32-bit dan 64-bit. Berkasnya tersimpan di folder [`release/`](release/).
+
 ## Latar belakang
 
 Siswa yang ingin ikut lomba atau membuat proyek sering kesulitan menemukan rekan dengan keahlian yang saling melengkapi. Tim biasanya dibentuk dari teman dekat sehingga keahliannya seragam, dan ide proyek belum tentu didampingi guru. ProjectNexus mempertemukan pemilik ide dengan siswa lain berdasarkan keahlian, mewajibkan persetujuan guru pendamping sebelum proyek dipublikasikan, dan menyediakan ruang kerja tim.
@@ -109,7 +119,7 @@ lib/
     ├── getting_started/          # Langkah memulai untuk siswa baru
     ├── talent/                   # Direktori Siswa dan ajakan bergabung
     └── notifications/            # model, penyimpanan, dan pusat notifikasi
-test/                             # 100 pengujian unit dan widget
+test/                             # 112 pengujian unit dan widget
 firestore.rules                   # aturan keamanan Cloud Firestore
 docs/screenshots/                 # tangkapan layar untuk README
 ```
@@ -149,7 +159,7 @@ Untuk melihat sinkronisasi realtime, buka aplikasi di dua jendela browser (misal
 
 ```bash
 flutter analyze   # analisis statis: No issues found
-flutter test      # 100 pengujian: All tests passed
+flutter test      # 112 pengujian: All tests passed
 ```
 
 ## Batasan prototipe
